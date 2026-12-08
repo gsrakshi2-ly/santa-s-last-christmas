@@ -1,0 +1,170 @@
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@500;600;700;800&display=swap');
+ 
+:root {
+  --night: #07182b;
+  --night-light: #102b47;
+  --ice: #dff7ff;
+  --gold: #ffd36a;
+  --red: #ef5262;
+  --mint: #8ee6cf;
+  --white: #fffaf1;
+}
+ 
+* { box-sizing: border-box; }
+ 
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--white);
+  font-family: 'Nunito', sans-serif;
+  background:
+    radial-gradient(circle at 50% 12%, rgba(48, 103, 145, .42), transparent 34rem),
+    linear-gradient(155deg, #0b2038, var(--night) 62%, #030b16);
+  overflow-x: hidden;
+}
+ 
+button { font: inherit; }
+ 
+.app-shell {
+  position: relative;
+  width: min(100% - 32px, 760px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 34px 0 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  isolation: isolate;
+}
+ 
+.snow-layer, .snow-layer::before, .snow-layer::after {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  z-index: -1;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff 98%, transparent),
+    radial-gradient(2px 2px at 100px 150px, #dff7ff 98%, transparent),
+    radial-gradient(3px 3px at 180px 80px, #fff 98%, transparent),
+    radial-gradient(2px 2px at 280px 220px, #dff7ff 98%, transparent);
+  background-size: 320px 280px;
+  opacity: .42;
+  animation: snowfall 16s linear infinite;
+}
+.snow-layer::before { transform: translateY(-100%); animation: snowfall 22s linear infinite; opacity: .25; }
+.snow-layer::after { transform: translateY(-100%); animation: snowfall 28s linear infinite; opacity: .18; }
+@keyframes snowfall { to { transform: translateY(100%); } }
+ 
+.brand { text-align: center; z-index: 1; }
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--mint);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .22em;
+}
+h1 {
+  margin: 0;
+  font: 800 clamp(2.2rem, 7vw, 4.1rem)/.98 'Baloo 2', cursive;
+  letter-spacing: -.035em;
+  text-shadow: 0 5px 0 rgba(0,0,0,.16);
+}
+h1 span { display: block; color: var(--gold); }
+.tagline { margin: 9px 0 0; color: #c4d9e8; font-size: .96rem; }
+ 
+.hero {
+  position: relative;
+  width: min(100%, 620px);
+  height: clamp(250px, 43vw, 340px);
+  margin: 22px 0 16px;
+  overflow: hidden;
+  border: 1px solid rgba(218, 246, 255, .18);
+  border-radius: 32px;
+  background: linear-gradient(180deg, #173e60 0%, #286080 62%, #c7edf4 63%, #f3fcff 100%);
+  box-shadow: 0 24px 65px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.16);
+}
+.moon {
+  position: absolute; top: 28px; right: 54px;
+  width: 54px; height: 54px; border-radius: 50%;
+  background: #fff0bd; box-shadow: 0 0 35px rgba(255,240,189,.4);
+}
+.star { position: absolute; color: #fff5ca; }
+.star-one { top: 48px; left: 17%; font-size: 22px; }
+.star-two { top: 100px; right: 23%; font-size: 18px; }
+.pine {
+  position: absolute; bottom: 78px; color: #0b342f;
+  font-size: 150px; line-height: .7; opacity: .9;
+  text-shadow: 0 8px 0 #092720;
+}
+.pine-left { left: 3%; }
+.pine-right { right: 3%; transform: scale(.8); }
+.snow-hill {
+  position: absolute; bottom: -72px; left: -8%; width: 116%; height: 150px;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(180deg, #f7ffff, #d6f1f5);
+}
+.hero-art {
+  position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%);
+  width: min(90%, 390px); height: 170px;
+  display: flex; align-items: end; justify-content: center;
+  filter: drop-shadow(0 10px 8px rgba(18, 53, 66, .16));
+}
+.sleigh { position: absolute; bottom: 0; left: 20%; font-size: clamp(4rem, 12vw, 6.5rem); transform: scaleX(-1); }
+.santa { position: absolute; bottom: 40px; left: 37%; font-size: clamp(4rem, 11vw, 6rem); }
+.reindeer { position: absolute; bottom: 4px; right: 12%; font-size: clamp(4rem, 11vw, 6rem); }
+.gift { position: absolute; bottom: 104px; right: 24%; font-size: 2.2rem; transform: rotate(10deg); }
+.hero-caption {
+  position: absolute; bottom: 15px; left: 0; right: 0; z-index: 2;
+  text-align: center; color: #17445a; font-weight: 800; letter-spacing: .04em;
+}
+ 
+.main-actions { width: min(100%, 430px); display: grid; gap: 12px; z-index: 1; }
+.button {
+  border: 0; border-radius: 18px; cursor: pointer; font-weight: 900;
+  letter-spacing: .08em; transition: transform .16s ease, filter .16s ease, box-shadow .16s ease;
+}
+.button:hover { transform: translateY(-2px); filter: brightness(1.06); }
+.button:active { transform: translateY(1px) scale(.99); }
+.button:focus-visible, .settings-button:focus-visible, .close-button:focus-visible {
+  outline: 3px solid var(--ice); outline-offset: 4px;
+}
+.button-primary {
+  min-height: 62px; color: #4b1c20; font-size: 1.25rem;
+  background: linear-gradient(180deg, #ffe39a, #ffc85c);
+  box-shadow: 0 6px 0 #c88b36, 0 12px 25px rgba(0,0,0,.2);
+}
+.secondary-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.button-secondary {
+  min-height: 49px; color: #eafaff; font-size: .85rem;
+  background: rgba(220, 246, 255, .12);
+  border: 1px solid rgba(220, 246, 255, .28);
+  box-shadow: 0 5px 16px rgba(0,0,0,.12);
+}
+.settings-button {
+  margin-top: 17px; padding: 8px 14px; border: 1px solid rgba(220,246,255,.2);
+  border-radius: 999px; background: transparent; color: #c7dce9; cursor: pointer;
+}
+.footer-note { margin: auto 0 0; padding-top: 22px; color: #829eb2; font-size: .78rem; }
+ 
+.dialog {
+  width: min(92vw, 460px); padding: 0; border: 1px solid rgba(220,246,255,.25);
+  border-radius: 26px; color: var(--white); background: #102b47;
+  box-shadow: 0 25px 90px rgba(0,0,0,.55);
+}
+.dialog::backdrop { background: rgba(1, 8, 18, .72); backdrop-filter: blur(6px); }
+.dialog-content { position: relative; padding: 30px; }
+.dialog h2 { margin: 0 0 12px; font: 800 2rem 'Baloo 2', cursive; color: var(--gold); }
+.dialog p, .dialog li { color: #d4e7f1; line-height: 1.6; }
+.dialog ul { padding-left: 20px; }
+.close-button {
+  position: absolute; top: 12px; right: 15px; border: 0; background: transparent;
+  color: white; font-size: 2rem; cursor: pointer;
+}
+ 
+@media (max-width: 480px) {
+  .app-shell { width: min(100% - 22px, 760px); padding-top: 28px; }
+  .hero { margin-top: 19px; border-radius: 24px; }
+  .pine { font-size: 115px; }
+  .dialog-content { padding: 26px 22px; }
+}
