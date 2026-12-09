@@ -1,49 +1,167 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <meta name="theme-color" content="#10264b">
+
+  <title>Santa's Last Delivery</title>
+
+  <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+  <main id="app">
+
+    <section id="menuScreen" class="screen menu-screen" aria-label="Main menu">
+
+      <div class="menu-art" role="img" aria-label="Approved Christmas village menu artwork"></div>
+
+      <button class="hotspot play-hotspot" id="playBtn" aria-label="Play"></button>
+
+      <button class="hotspot levels-hotspot" id="levelsBtn" aria-label="Levels"></button>
+
+      <button class="hotspot howto-hotspot" id="howtoBtn" aria-label="How to play"></button>
+
+      <button class="hotspot options-hotspot" id="optionsBtn" aria-label="Other options"></button>
+
+      <button class="hotspot sound-hotspot" id="soundBtn" aria-label="Toggle sound"></button>
+
+      <button class="hotspot gifts-hotspot" id="giftInfoBtn" aria-label="Gift guide"></button>
+
+      <button class="hotspot trophy-hotspot" id="scoresBtn" aria-label="Score information"></button>
+
+      <button class="hotspot settings-hotspot" id="settingsBtn" aria-label="Settings"></button>
+
+    </section>
+
  
+
+    <section id="levelsScreen" class="screen panel-screen hidden">
+
+      <div class="panel">
+
+        <h1>Choose Your Route</h1>
+
+        <p class="subtitle">Three snowy stops. One very busy Christmas Eve.</p>
+
+        <div class="level-list">
+
+          <button class="level-card" data-level="0"><strong>01 · Tiny Town</strong><span>A gentle first route through a little village.</span></button>
+
+          <button class="level-card" data-level="1"><strong>02 · Snowy Streets</strong><span>More houses, winding paths and snow piles.</span></button>
+
+          <button class="level-card" data-level="2"><strong>03 · Santa's Final Delivery</strong><span>The factory district and the trickiest route.</span></button>
+
+        </div>
+
+        <button class="wood-button back-button" data-back>Back</button>
+
+      </div>
+
+    </section>
+
+ 
+
     <section id="howtoScreen" class="screen panel-screen hidden">
+
       <div class="panel">
+
         <h1>How to Play</h1>
+
         <p>Collect one gift from the central gift station, then take it to a house asking for that matching symbol.</p>
+
         <ul class="instructions">
+
           <li><b>Move:</b> WASD or Arrow Keys</li>
+
           <li><b>Collect / deliver:</b> Space</li>
+
           <li><b>Reindeer Dash:</b> Shift (5 seconds; 15-second cooldown)</li>
+
           <li><b>Toggle map:</b> M (the timer keeps running)</li>
+
           <li><b>Pause:</b> Esc (the timer pauses)</li>
+
           <li><b>Correct delivery:</b> +100 points</li>
+
           <li><b>Wrong delivery:</b> −25 points</li>
+
         </ul>
+
         <p class="small-note">You can carry only one gift at a time. Find the matching symbol before the two-minute round ends.</p>
+
         <button class="wood-button" data-back>Back</button>
+
       </div>
+
     </section>
+
  
+
     <section id="optionsScreen" class="screen panel-screen hidden">
+
       <div class="panel">
+
         <h1>Other Options</h1>
+
         <label class="setting-row"><span>Sound effects</span><input type="checkbox" id="soundToggle" checked></label>
+
         <label class="setting-row"><span>Falling snow</span><input type="checkbox" id="snowToggle" checked></label>
+
         <p class="small-note">Settings apply immediately. Best played with the browser tab active.</p>
+
         <button class="wood-button" data-back>Back</button>
+
       </div>
+
     </section>
+
  
+
     <section id="gameScreen" class="screen game-screen hidden">
+
       <header class="hud">
+
         <div><span class="hud-label">LEVEL</span><b id="levelName">Tiny Town</b></div>
+
         <div><span class="hud-label">TIME</span><b id="timer">02:00</b></div>
+
         <div><span class="hud-label">SCORE</span><b id="score">0</b></div>
+
         <div><span class="hud-label">CARRYING</span><b id="carrying">None</b></div>
+
         <div><span class="hud-label">DASH</span><b id="dashStatus">Ready</b></div>
+
       </header>
+
       <div class="canvas-wrap">
+
         <canvas id="gameCanvas" width="960" height="624" aria-label="Playable snowy Christmas village"></canvas>
+
         <div id="mapOverlay" class="map-overlay hidden"><div class="map-card"><h2>Village Map</h2><p>Find the gift station and the houses with matching gift symbols.</p><div id="mapLegend"></div><button id="closeMap" class="wood-button">Close Map (M)</button></div></div>
+
         <div id="pauseOverlay" class="overlay hidden"><div class="overlay-card"><h2>Game Paused</h2><button id="resumeBtn" class="wood-button">Resume</button><button id="restartBtn" class="wood-button">Restart</button><button id="pauseHelpBtn" class="wood-button">Help</button><button id="pauseMenuBtn" class="wood-button">Main Menu</button></div></div>
+
         <div id="endOverlay" class="overlay hidden"><div class="overlay-card"><h2 id="endTitle">Delivery Complete!</h2><p id="endMessage"></p><button id="nextBtn" class="wood-button">Next Level</button><button id="replayBtn" class="wood-button">Replay</button><button id="endMenuBtn" class="wood-button">Main Menu</button></div></div>
+
       </div>
-      <footer class="game-footer"><span>WASD / Arrows • Space: collect or deliver • Shift: dash • M: map • Esc: pause</span><button id="gameMenuBtn" class="mini-button">Main Menu</button></footer>
+
+      <footer class="game-footer"><span>WASD / Arrows · Space: collect or deliver · Shift: dash · M: map · Esc: pause</span><button id="gameMenuBtn" class="mini-button">Main Menu</button></footer>
+
     </section>
+
   </main>
+
   <script src="game.js"></script>
+
 </body>
+
 </html>
