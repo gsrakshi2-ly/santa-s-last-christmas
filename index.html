@@ -1,269 +1,49 @@
-<!DOCTYPE html>
-
-<html lang="en">
-
-<head>
-
-  <meta charset="UTF-8">
-
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <meta name="theme-color" content="#07172b">
-
-  <title>Santa's Last Delivery</title>
-
-  <link rel="stylesheet" href="style.css">
-
-</head>
-
-<body>
-
-  <div class="snow-layer" aria-hidden="true"></div>
-
-  <main class="app-shell">
-
-    <header class="topbar">
-
-      <div class="brand"><span class="brand-mark">✦</span><span>SANTA'S LAST DELIVERY</span></div>
-
-      <button class="icon-button" id="settingsTop" aria-label="Settings">⚙</button>
-
-    </header>
-
  
-
-    <section class="screen active" id="homeScreen">
-
-      <div class="hero">
-
-        <div class="hero-copy">
-
-          <p class="eyebrow">A CHRISTMAS ARCADE ADVENTURE</p>
-
-          <h1>Santa's Last<br><em>Delivery</em></h1>
-
-          <p class="hero-subtitle">One village. Four special gifts. Two minutes to save Christmas.</p>
-
-          <div class="hero-actions">
-
-            <button class="primary-button" id="playButton">▶ PLAY</button>
-
-            <button class="secondary-button" id="howButton">HOW TO PLAY</button>
-
-          </div>
-
-        </div>
-
-        <div class="hero-art" aria-label="Santa and Rudolph illustration">
-
-          <div class="moon"></div><div class="star star-one">✦</div><div class="star star-two">✧</div>
-
-          <div class="pine pine-left">♠</div><div class="pine pine-right">♠</div>
-
-          <div class="sleigh-art"><span class="reindeer">🦌</span><span class="santa">🎅</span><span class="sleigh">🛷</span></div>
-
-          <div class="snow-hill"></div>
-
-        </div>
-
+    <section id="howtoScreen" class="screen panel-screen hidden">
+      <div class="panel">
+        <h1>How to Play</h1>
+        <p>Collect one gift from the central gift station, then take it to a house asking for that matching symbol.</p>
+        <ul class="instructions">
+          <li><b>Move:</b> WASD or Arrow Keys</li>
+          <li><b>Collect / deliver:</b> Space</li>
+          <li><b>Reindeer Dash:</b> Shift (5 seconds; 15-second cooldown)</li>
+          <li><b>Toggle map:</b> M (the timer keeps running)</li>
+          <li><b>Pause:</b> Esc (the timer pauses)</li>
+          <li><b>Correct delivery:</b> +100 points</li>
+          <li><b>Wrong delivery:</b> −25 points</li>
+        </ul>
+        <p class="small-note">You can carry only one gift at a time. Find the matching symbol before the two-minute round ends.</p>
+        <button class="wood-button" data-back>Back</button>
       </div>
-
-      <div class="home-footer"><span>3 LEVELS · 2 MINUTES EACH</span><span>MADE FOR CHRISTMAS MAGIC</span></div>
-
     </section>
-
  
-
-    <section class="screen" id="levelScreen">
-
-      <div class="section-heading"><p class="eyebrow">CHOOSE YOUR ROUTE</p><h2>Pick a Level</h2><p>Every level has four gifts to deliver.</p></div>
-
-      <div class="level-grid">
-
-        <button class="level-card" data-level="0"><span class="level-number">01</span><span class="level-icon">🏘️</span><strong>Tiny Town</strong><small>EASY · WIDE PATHS</small></button>
-
-        <button class="level-card" data-level="1"><span class="level-number">02</span><span class="level-icon">❄️</span><strong>Snowy Streets</strong><small>MEDIUM · MORE TURNS</small></button>
-
-        <button class="level-card" data-level="2"><span class="level-number">03</span><span class="level-icon">🎄</span><strong>Santa's Final Delivery</strong><small>HARD · TRICKY ROUTES</small></button>
-
+    <section id="optionsScreen" class="screen panel-screen hidden">
+      <div class="panel">
+        <h1>Other Options</h1>
+        <label class="setting-row"><span>Sound effects</span><input type="checkbox" id="soundToggle" checked></label>
+        <label class="setting-row"><span>Falling snow</span><input type="checkbox" id="snowToggle" checked></label>
+        <p class="small-note">Settings apply immediately. Best played with the browser tab active.</p>
+        <button class="wood-button" data-back>Back</button>
       </div>
-
-      <button class="text-button" id="backHome">← MAIN MENU</button>
-
     </section>
-
  
-
-    <section class="screen" id="briefScreen">
-
-      <div class="brief-card">
-
-        <p class="eyebrow" id="briefDifficulty">LEVEL 01 · EASY</p>
-
-        <h2 id="briefTitle">Tiny Town</h2>
-
-        <p>Collect each gift from its matching station, then take it to the house showing the same symbol. You can carry only one gift at a time.</p>
-
-        <div class="gift-key">
-
-          <span>⭐ Star</span><span>❄️ Snowflake</span><span>🔔 Bell</span><span>🍬 Candy</span>
-
-        </div>
-
-        <button class="primary-button" id="startLevel">START DELIVERY →</button>
-
-        <button class="text-button" id="backLevels">← LEVELS</button>
-
+    <section id="gameScreen" class="screen game-screen hidden">
+      <header class="hud">
+        <div><span class="hud-label">LEVEL</span><b id="levelName">Tiny Town</b></div>
+        <div><span class="hud-label">TIME</span><b id="timer">02:00</b></div>
+        <div><span class="hud-label">SCORE</span><b id="score">0</b></div>
+        <div><span class="hud-label">CARRYING</span><b id="carrying">None</b></div>
+        <div><span class="hud-label">DASH</span><b id="dashStatus">Ready</b></div>
+      </header>
+      <div class="canvas-wrap">
+        <canvas id="gameCanvas" width="960" height="624" aria-label="Playable snowy Christmas village"></canvas>
+        <div id="mapOverlay" class="map-overlay hidden"><div class="map-card"><h2>Village Map</h2><p>Find the gift station and the houses with matching gift symbols.</p><div id="mapLegend"></div><button id="closeMap" class="wood-button">Close Map (M)</button></div></div>
+        <div id="pauseOverlay" class="overlay hidden"><div class="overlay-card"><h2>Game Paused</h2><button id="resumeBtn" class="wood-button">Resume</button><button id="restartBtn" class="wood-button">Restart</button><button id="pauseHelpBtn" class="wood-button">Help</button><button id="pauseMenuBtn" class="wood-button">Main Menu</button></div></div>
+        <div id="endOverlay" class="overlay hidden"><div class="overlay-card"><h2 id="endTitle">Delivery Complete!</h2><p id="endMessage"></p><button id="nextBtn" class="wood-button">Next Level</button><button id="replayBtn" class="wood-button">Replay</button><button id="endMenuBtn" class="wood-button">Main Menu</button></div></div>
       </div>
-
+      <footer class="game-footer"><span>WASD / Arrows • Space: collect or deliver • Shift: dash • M: map • Esc: pause</span><button id="gameMenuBtn" class="mini-button">Main Menu</button></footer>
     </section>
-
- 
-
-    <section class="screen game-screen" id="gameScreen">
-
-      <div class="game-topline">
-
-        <div><small>LEVEL</small><strong id="hudLevel">TINY TOWN</strong></div>
-
-        <div><small>TIME</small><strong id="timer">02:00</strong></div>
-
-        <div><small>SCORE</small><strong id="score">0</strong></div>
-
-        <div><small>DELIVERED</small><strong id="delivered">0 / 4</strong></div>
-
-      </div>
-
-      <div class="game-layout">
-
-        <div class="canvas-wrap">
-
-          <canvas id="gameCanvas" width="950" height="650" aria-label="Christmas village maze game"></canvas>
-
-          <div class="game-toast" id="toast" role="status"></div>
-
-        </div>
-
-        <aside class="game-sidebar">
-
-          <div class="sidebar-card"><small>IN SLEIGH</small><div class="carrying" id="carrying">Empty</div><p id="nextHint">Find a gift station.</p></div>
-
-          <div class="sidebar-card"><small>CONTROLS</small><p>Move: <b>WASD / Arrows</b></p><p>Collect / Deliver: <b>Space</b></p><p>Reindeer Dash: <b>Shift</b></p><p>Map: <b>M</b></p><p>Pause: <b>Esc</b></p></div>
-
-          <div class="sidebar-buttons"><button class="secondary-button" id="mapButton">🗺 MAP (M)</button><button class="secondary-button" id="helpGameButton">? HELP</button><button class="secondary-button" id="pauseButton">Ⅱ PAUSE</button></div>
-
-        </aside>
-
-      </div>
-
-    </section>
-
- 
-
-    <section class="screen" id="endScreen">
-
-      <div class="end-card">
-
-        <div class="end-art">🎅 🦌 🛷</div>
-
-        <p class="eyebrow" id="endEyebrow">DELIVERY COMPLETE</p>
-
-        <h2 id="endTitle">Christmas is Saved!</h2>
-
-        <p id="endMessage">Every present found its home.</p>
-
-        <div class="final-score"><small>FINAL SCORE</small><strong id="finalScore">0</strong><span id="finalDelivered">4 of 4 gifts delivered</span></div>
-
-        <button class="primary-button" id="playAgain">PLAY AGAIN</button>
-
-        <button class="secondary-button" id="endMenu">MAIN MENU</button>
-
-      </div>
-
-    </section>
-
   </main>
-
- 
-
-  <div class="modal-backdrop" id="modalBackdrop">
-
-    <section class="modal" id="pauseModal" aria-labelledby="pauseTitle">
-
-      <button class="modal-close" data-close aria-label="Close">×</button>
-
-      <p class="eyebrow">TAKE A BREATHER</p><h2 id="pauseTitle">Game Paused</h2>
-
-      <button class="primary-button full" id="resumeButton">RESUME</button>
-
-      <button class="secondary-button full" id="restartButton">RESTART LEVEL</button>
-
-      <button class="secondary-button full" id="pauseHelpButton">HELP & CONTROLS</button>
-
-      <button class="text-button" id="pauseMenuButton">MAIN MENU</button>
-
-    </section>
-
-    <section class="modal" id="helpModal" aria-labelledby="helpTitle">
-
-      <button class="modal-close" data-close aria-label="Close">×</button>
-
-      <p class="eyebrow">QUICK GUIDE</p><h2 id="helpTitle">How to Play</h2>
-
-      <ul class="help-list">
-
-        <li><b>1. Find a station.</b> Each station has a gift symbol.</li>
-
-        <li><b>2. Press Space.</b> Collect the gift when you are beside its station.</li>
-
-        <li><b>3. Match the house.</b> Deliver to the house showing the same symbol.</li>
-
-        <li><b>4. Repeat.</b> Carry one gift at a time and deliver all four before time runs out.</li>
-
-        <li><b>Wrong house:</b> −25 points. You keep the gift and can try again.</li>
-
-      </ul>
-
-      <div class="help-controls"><span>Move: WASD / Arrows</span><span>Space: Collect / Deliver</span><span>Shift: Dash for 5 seconds</span><span>M: Map · Esc: Pause</span></div>
-
-      <button class="primary-button full" data-close>GOT IT</button>
-
-    </section>
-
-    <section class="modal" id="settingsModal" aria-labelledby="settingsTitle">
-
-      <button class="modal-close" data-close aria-label="Close">×</button>
-
-      <p class="eyebrow">MAKE IT YOURS</p><h2 id="settingsTitle">Settings</h2>
-
-      <label class="setting-row"><span>Christmas music</span><input type="checkbox" id="musicToggle" checked></label>
-
-      <label class="setting-row"><span>Sound effects</span><input type="checkbox" id="sfxToggle" checked></label>
-
-      <label class="setting-row"><span>Falling snow</span><input type="checkbox" id="snowToggle" checked></label>
-
-      <button class="primary-button full" data-close>DONE</button>
-
-    </section>
-
-    <section class="modal map-modal" id="mapModal" aria-labelledby="mapTitle">
-
-      <button class="modal-close" data-close aria-label="Close">×</button>
-
-      <p class="eyebrow">YOUR VILLAGE ROUTE</p><h2 id="mapTitle">Map</h2>
-
-      <div class="map-legend"><span>🎅 You</span><span>⭐❄️🔔🍬 Stations</span><span>🏠 Matching houses glow</span></div>
-
-      <canvas id="mapCanvas" width="760" height="520"></canvas>
-
-      <p class="map-note">The map stays open while the timer continues. Press M or close to return.</p>
-
-    </section>
-
-  </div>
-
- 
-
   <script src="game.js"></script>
-
 </body>
+</html>
