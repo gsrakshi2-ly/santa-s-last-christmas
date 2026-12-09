@@ -1,222 +1,38 @@
-<!DOCTYPE html>
-
-<html lang="en">
-
-<head>
-
-  <meta charset="UTF-8">
-
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <meta name="theme-color" content="#07182b">
-
-  <title>Santa's Last Delivery</title>
-
-  <link rel="stylesheet" href="style.css">
-
-</head>
-
-<body>
-
-  <main class="app-shell">
-
-    <div class="snow-layer" aria-hidden="true"></div>
-
- 
-
-    <section id="homeScreen" class="screen active">
-
-      <header class="brand">
-
-        <p class="eyebrow">A CHRISTMAS ARCADE ADVENTURE</p>
-
-        <h1>Santa's <span>Last Delivery</span></h1>
-
-        <p class="tagline">One sleigh. Three levels. One magical night.</p>
-
-      </header>
-
- 
-
-      <section class="hero" aria-label="Santa and Rudolph">
-
-        <div class="moon"></div>
-
-        <div class="star star-one">✦</div>
-
-        <div class="star star-two">✧</div>
-
-        <div class="pine pine-left">♠</div>
-
-        <div class="pine pine-right">♠</div>
-
-        <div class="snow-hill"></div>
-
-        <div class="hero-art">
-
-          <div class="gift gift-back">🎁</div>
-
-          <div class="sleigh">🛷</div>
-
-          <div class="santa">🎅</div>
-
-          <div class="reindeer">🦌</div>
-
+        <canvas id="gameCanvas" width="760" height="520" aria-label="Snowy maze game area"></canvas>
+        <div id="countdownOverlay" class="game-overlay">
+          <div class="overlay-card"><p class="eyebrow">GET READY</p><strong id="countdownNumber">3</strong></div>
         </div>
-
-        <div class="hero-caption">The village is waiting...</div>
-
-      </section>
-
- 
-
-      <nav class="main-actions" aria-label="Main menu">
-
-        <button class="button button-primary" id="playButton">PLAY</button>
-
-        <div class="secondary-actions">
-
-          <button class="button button-secondary" id="howToPlayButton">HOW TO PLAY</button>
-
-          <button class="button button-secondary" id="helpButton">HELP</button>
-
+        <div id="pauseOverlay" class="game-overlay hidden">
+          <div class="overlay-card">
+            <p class="eyebrow">TAKE A BREATHER</p><h2>Paused</h2>
+            <button class="button button-primary" id="resumeButton">RESUME</button>
+            <button class="button button-secondary overlay-button" id="restartButton">RESTART LEVEL</button>
+            <button class="button button-secondary overlay-button" id="quitButton">LEVEL SELECT</button>
+          </div>
         </div>
-
-      </nav>
-
-      <button class="settings-button" id="settingsButton" aria-label="Settings">⚙ Settings</button>
-
-      <p class="footer-note">Made for a little Christmas chaos ✦</p>
-
+        <div id="endOverlay" class="game-overlay hidden">
+          <div class="overlay-card">
+            <p class="eyebrow">ROUND FINISHED</p><h2 id="endTitle">Time's up!</h2>
+            <p id="endMessage">The delivery round has ended.</p>
+            <button class="button button-primary" id="endLevelsButton">LEVEL SELECT</button>
+          </div>
+        </div>
+      </div>
+      <div class="game-bottom">
+        <p>Move: <strong>WASD / Arrow keys</strong> • Dash: <strong>Shift</strong> • Pause: <strong>Esc</strong></p>
+        <p class="small-note">Movement and wall collision test — gifts and delivery stations are coming in the next part.</p>
+      </div>
     </section>
-
- 
-
-    <section id="levelScreen" class="screen" aria-labelledby="levelTitle">
-
-      <header class="screen-heading">
-
-        <p class="eyebrow">CHOOSE YOUR ROUTE</p>
-
-        <h2 id="levelTitle">Christmas Trail</h2>
-
-        <p class="tagline">Three stops stand between Santa and Christmas morning.</p>
-
-      </header>
-
- 
-
-      <div class="trail-card">
-
-        <div class="trail-line" aria-hidden="true"></div>
-
-        <button class="level-stop level-one" data-level="1">
-
-          <span class="level-number">1</span>
-
-          <span class="level-name">Tiny Town</span>
-
-          <span class="level-difficulty">EASY</span>
-
-        </button>
-
-        <button class="level-stop level-two" data-level="2">
-
-          <span class="level-number">2</span>
-
-          <span class="level-name">Snowy Streets</span>
-
-          <span class="level-difficulty">MEDIUM</span>
-
-        </button>
-
-        <button class="level-stop level-three" data-level="3">
-
-          <span class="level-number">3</span>
-
-          <span class="level-name">Santa's Final Delivery</span>
-
-          <span class="level-difficulty">HARD</span>
-
-        </button>
-
-        <div class="trail-decor decor-tree">🎄</div>
-
-        <div class="trail-decor decor-gift">🎁</div>
-
-        <div class="trail-decor decor-snow">❄</div>
-
-      </div>
-
- 
-
-      <div class="level-actions">
-
-        <button class="button button-secondary" id="backHomeButton">BACK</button>
-
-      </div>
-
-      <p class="footer-note">Complete each level to unlock the next one.</p>
-
-    </section>
-
- 
-
-    <section id="levelIntroScreen" class="screen" aria-labelledby="introTitle">
-
-      <p class="eyebrow">LEVEL BRIEFING</p>
-
-      <h2 id="introTitle">Tiny Town</h2>
-
-      <p id="introDifficulty" class="level-difficulty intro-difficulty">EASY</p>
-
-      <div class="intro-panel">
-
-        <div class="intro-illustration">🎅 🛷 🦌</div>
-
-        <p id="introDescription">Learn the controls and deliver every gift in Tiny Town.</p>
-
-        <p><strong>Mission:</strong> Deliver every required gift before the 2-minute timer runs out.</p>
-
-      </div>
-
-      <div class="level-actions">
-
-        <button class="button button-secondary" id="backLevelsButton">BACK</button>
-
-        <button class="button button-primary" id="startLevelButton">START LEVEL</button>
-
-      </div>
-
-      <p class="footer-note">The playable maze is the next development stage.</p>
-
-    </section>
-
   </main>
-
  
-
   <dialog id="infoDialog" class="dialog">
-
     <div class="dialog-content">
-
       <button class="close-button" id="closeDialog" aria-label="Close">×</button>
-
       <p class="eyebrow" id="dialogEyebrow">SANTA'S GUIDE</p>
-
       <h2 id="dialogTitle">How to Play</h2>
-
       <div id="dialogBody"></div>
-
     </div>
-
   </dialog>
-
- 
-
   <script src="game.js"></script>
-
 </body>
-
 </html>
-
