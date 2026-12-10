@@ -1,321 +1,619 @@
 (() => {
 
-"use strict";
-
-const $ = id => document.getElementById(id);
-
-const screens = ["menuScreen","levelsScreen","howtoScreen","optionsScreen","gameScreen"];
-
-const canvas = $("gameCanvas"), ctx = canvas.getContext("2d");
-
-const TILE = 48, COLS = 20, ROWS = 13, ROUND_SECONDS = 120;
-
-const GIFTS = ["★","❄","🔔","🍬"];
-
-const GIFT_NAMES = ["Star","Snowflake","Bell","Candy"];
-
-const COLORS = ["#ffd34e","#bdefff","#ffdf73","#ff8c9d"];
-
-const levelInfo = [
-
-  {name:"Tiny Town",houses:5,obstacles:13,trees:18,factory:false},
-
-  {name:"Snowy Streets",houses:7,obstacles:23,trees:25,factory:false},
-
-  {name:"Santa's Final Delivery",houses:9,obstacles:31,trees:30,factory:true}
-
-];
-
-let levelIndex=0, score=0, seconds=ROUND_SECONDS, carrying=null, delivered=0;
-
-let walls=[], trees=[], houses=[], station={x:10,y:6}, player={x:2.5,y:2.5,dx:0,dy:0,face:1};
-
-let keys={}, paused=false, mapOpen=false, ended=false, dashUntil=0, dashReadyAt=0;
-
-let lastTime=0, snow=[], soundOn=true, snowOn=true, audioCtx=null, animationId=0;
-
-let currentScreen="menuScreen";
+  "use strict";
 
  
 
-function showScreen(id){screens.forEach(s=>$(s).classList.toggle("hidden",s!==id));currentScreen=id;}
+  const $ = (id) => document.getElementById(id);
 
-function beep(freq=660,duration=.08){if(!soundOn)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=freq;o.type="sine";g.gain.setValueAtTime(.05,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration);}catch(e){}}
+  const menuScreen = $("menuScreen");
 
-function shuffle(a){return a.sort(()=>Math.random()-.5);}
+  const gameScreen = $("gameScreen");
 
-function cellKey(x,y){return `${x},${y}`;}
+  const overlay = $("overlay");
 
-function blocked(x,y){return x<0||y<0||x>=COLS||y>=ROWS||walls.some(w=>w.x===x&&w.y===y)||houses.some(h=>h.x===x&&h.y===y)||trees.some(t=>t.x===x&&t.y===y);}
+  const overlayContent = $("overlayContent");
 
-function buildLevel(){
+  const canvas = $("gameCanvas");
 
-  const cfg=levelInfo[levelIndex];walls=[];trees=[];houses=[];delivered=0;carrying=null;
+  const ctx = canvas.getContext("2d");
 
-  station={x:10,y:6};player={x:2.5,y:2.5,dx:0,dy:0,face:1};
+ 
 
-  // Boundary snowbanks and a few deliberate internal snow-wall clusters.
+  const TILE = 48, COLS = 20, ROWS = 13;
 
-  for(let x=0;x<COLS;x++){walls.push({x,y:0},{x,y:ROWS-1});}
+  const giftTypes = [
 
-  for(let y=1;y<ROWS-1;y++){walls.push({x:0,y},{x:COLS-1,y});}
+    { id: "star", name: "Star", emoji: "⭐", color: "#f6c84d" },
 
-  const clusters=[[[5,2],[5,3],[5,4]],[[14,2],[14,3]],[[7,8],[8,8],[9,8]],[[13,9],[14,9],[15,9]],[[3,10],[4,10]]];
+    { id: "snowflake", name: "Snowflake", emoji: "❄️", color: "#75d7ee" },
 
-  clusters.slice(0,levelIndex+2).flat().forEach(([x,y])=>walls.push({x,y}));
+    { id: "bell", name: "Bell", emoji: "🔔", color: "#e9b74d" },
 
-  const reserved=new Set([cellKey(2,2),cellKey(10,6),cellKey(10,5),cellKey(10,7)]);
+    { id: "candy", name: "Candy", emoji: "🍬", color: "#ef7d83" }
 
-  const houseSpots=shuffle([[3,4],[3,8],[7,2],[8,5],[8,10],[11,2],[12,5],[16,4],[16,7],[17,10],[6,6],[13,11],[2,6],[17,2]]);
+  ];
 
-  for(let i=0;i<cfg.houses;i++){
+  const levels = [
 
-    let spot=houseSpots.find(([x,y])=>!reserved.has(cellKey(x,y))&&!blocked(x,y));
+    { name: "Tiny Town", houses: 4, gifts: 4, trees: 22, seconds: 120 },
 
-    if(!spot)break;
+    { name: "Snowy Streets", houses: 6, gifts: 6, trees: 28, seconds: 120 },
 
-    reserved.add(cellKey(...spot));houses.push({x:spot[0],y:spot[1],gift:i%4,done:false});
+    { name: "Santa's Final Delivery", houses: 8, gifts: 8, trees: 34, seconds: 120 }
 
-  }
+  ];
 
-  const treeSpots=shuffle([[2,3],[2,9],[4,6],[6,1],[6,11],[9,2],[11,10],[15,1],[17,5],[17,8],[5,5],[12,3],[8,11],[3,11],[16,11],[12,8],[7,6],[14,6],[9,9],[4,2],[15,5],[6,9],[13,2],[2,5],[18,3],[18,9],[11,3],[9,4],[15,10],[4,8],[7,3],[12,11]]);
+ 
 
-  for(const [x,y] of treeSpots){if(trees.length>=cfg.trees)break;if(!reserved.has(cellKey(x,y))&&!blocked(x,y)&&!(x===10&&Math.abs(y-6)<2))trees.push({x,y});}
+  let levelIndex = 0, score = 0, timeLeft = 120, heldGift = null;
 
-  $("levelName").textContent=cfg.name;updateHud();drawMapLegend();
+  let houses = [], pickups = [], trees = [], walls = new Set();
 
-}
+  let player = { x: 10, y: 6, dirX: 0, dirY: 1 };
 
-function updateHud(){
+  let keys = {}, paused = false, ended = false, mapVisible = false;
 
-  $("timer").textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(Math.max(0,Math.ceil(seconds%60))).padStart(2,"0")}`;
+  let lastTick = 0, moveClock = 0, dashUntil = 0, dashReadyAt = 0;
 
-  $("score").textContent=score;$("carrying").textContent=carrying===null?"None":GIFT_NAMES[carrying];
+  let animationId = null, toastTimer = null;
 
-  const now=performance.now()/1000;
+ 
 
-  $("dashStatus").textContent=now<dashUntil?"ACTIVE":now<dashReadyAt?`${Math.ceil(dashReadyAt-now)}s`:"Ready";
+  function showToast(message) {
 
-}
+    const toast = $("toast");
 
-function drawMapLegend(){$("mapLegend").innerHTML=`<span class="legend-chip">🎁 Gift Station</span>${houses.map(h=>`<span class="legend-chip">${h.done?"✓":GIFTS[h.gift]} House</span>`).join("")}<span class="legend-chip">🎄 Trees / ❄ Snow walls</span>`;}
+    toast.textContent = message;
 
-function startLevel(index,resetScore=false){
+    toast.classList.add("show");
 
-  levelIndex=index;if(resetScore)score=0;seconds=ROUND_SECONDS;paused=false;mapOpen=false;ended=false;dashUntil=0;dashReadyAt=0;keys={};
+    clearTimeout(toastTimer);
 
-  $("pauseOverlay").classList.add("hidden");$("endOverlay").classList.add("hidden");$("mapOverlay").classList.add("hidden");
-
-  buildLevel();showScreen("gameScreen");lastTime=performance.now();cancelAnimationFrame(animationId);animationId=requestAnimationFrame(loop);
-
-}
-
-function startNext(){if(levelIndex<2)startLevel(levelIndex+1,false);else finishGame(true);}
-
-function finishGame(won){
-
-  ended=true;paused=true;$("endTitle").textContent=won?"Christmas Saved!":"Time's Up!";
-
-  $("endMessage").textContent=`Final score: ${score} · Deliveries: ${delivered}/${houses.length}`;
-
-  $("nextBtn").classList.toggle("hidden",!won||levelIndex===2);
-
-  $("endOverlay").classList.remove("hidden");beep(won?880:220,.2);
-
-}
-
-function near(x,y,px=player.x,py=player.y){return Math.hypot(x+.5-px,y+.5-py)<1.05;}
-
-function action(){
-
-  if(ended||paused||mapOpen)return;
-
-  if(carrying===null){
-
-    if(near(station.x,station.y)){carrying=Math.floor(Math.random()*4);beep(760);updateHud();return;}
-
-    const h=houses.find(h=>!h.done&&near(h.x,h.y));
-
-    if(h){score-=25;beep(180);updateHud();}
-
-  }else{
-
-    const h=houses.find(h=>!h.done&&near(h.x,h.y));
-
-    if(h){if(h.gift===carrying){h.done=true;delivered++;score+=100;beep(900,.13);carrying=null;updateHud();drawMapLegend();if(delivered===houses.length)finishGame(true);}
-
-      else{score-=25;beep(180);updateHud();}}
-
-    else if(near(station.x,station.y)){carrying=null;beep(420);updateHud();}
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 1500);
 
   }
 
-}
+  function showOverlay(title, body, buttons = []) {
 
-function tryMove(dx,dy,dt){
+    overlayContent.innerHTML = `<h2>${title}</h2>${body}<div class="dialog-actions">${buttons.map((b, i) => `<button data-action="${i}" class="${b.secondary ? "secondary" : ""}">${b.label}</button>`).join("")}</div>`;
 
-  const now=performance.now()/1000, speed=now<dashUntil?5.2:2.65;
+    overlay.classList.remove("hidden");
 
-  const nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt;
+    overlayContent.querySelectorAll("[data-action]").forEach((el) => {
 
-  const can=(x,y)=>{const cx=Math.floor(x),cy=Math.floor(y);return !blocked(cx,cy);};
+      el.addEventListener("click", () => buttons[Number(el.dataset.action)].action());
 
-  if(can(nx,player.y))player.x=nx;if(can(player.x,ny))player.y=ny;
-
-  if(dx)player.face=Math.sign(dx);
-
-}
-
-function loop(ts){
-
-  if(currentScreen!=="gameScreen")return;
-
-  const dt=Math.min((ts-lastTime)/1000,.05);lastTime=ts;
-
-  if(!paused&&!ended){
-
-    seconds=Math.max(0,seconds-dt);
-
-    let dx=0,dy=0;
-
-    if(keys.ArrowLeft||keys.a||keys.A)dx--;
-
-    if(keys.ArrowRight||keys.d||keys.D)dx++;
-
-    if(keys.ArrowUp||keys.w||keys.W)dy--;
-
-    if(keys.ArrowDown||keys.s||keys.S)dy++;
-
-    if(dx&&dy){dx*=.707;dy*=.707;}
-
-    if(dx||dy)tryMove(dx,dy,dt);
-
-    if(seconds<=0)finishGame(false);
+    });
 
   }
 
-  draw();updateHud();animationId=requestAnimationFrame(loop);
+  function closeOverlay() { overlay.classList.add("hidden"); }
 
-}
+  function goMenu() {
 
-function drawTree(x,y){const px=x*TILE,py=y*TILE;ctx.fillStyle="#65452f";ctx.fillRect(px+20,py+27,9,18);ctx.fillStyle="#17664c";ctx.beginPath();ctx.moveTo(px+24,py+2);ctx.lineTo(px+3,py+32);ctx.lineTo(px+45,py+32);ctx.fill();ctx.beginPath();ctx.moveTo(px+24,py+13);ctx.lineTo(px+1,py+42);ctx.lineTo(px+47,py+42);ctx.fill();ctx.fillStyle="#f5fdff";ctx.beginPath();ctx.moveTo(px+24,py+2);ctx.lineTo(px+3,py+32);ctx.lineTo(px+14,py+28);ctx.lineTo(px+24,py+16);ctx.lineTo(px+34,py+29);ctx.lineTo(px+45,py+32);ctx.fill();ctx.fillStyle="#ffe18b";ctx.fillRect(px+22,py+26,4,4);}
+    stopLoop();
 
-function drawHouse(h){const x=h.x*TILE,y=h.y*TILE;ctx.fillStyle="#9a4e35";ctx.fillRect(x+6,y+17,36,26);ctx.fillStyle="#b94f3c";ctx.beginPath();ctx.moveTo(x+2,y+20);ctx.lineTo(x+24,y+2);ctx.lineTo(x+46,y+20);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.moveTo(x,y+19);ctx.lineTo(x+24,y);ctx.lineTo(x+48,y+19);ctx.lineTo(x+43,y+17);ctx.lineTo(x+24,y+7);ctx.lineTo(x+5,y+19);ctx.fill();ctx.fillStyle="#ffd77c";ctx.fillRect(x+11,y+25,8,8);ctx.fillRect(x+29,y+25,8,8);ctx.fillStyle="#5a3025";ctx.fillRect(x+21,y+30,7,13);ctx.font="bold 16px sans-serif";ctx.textAlign="center";ctx.fillStyle=h.done?"#62b887":COLORS[h.gift];ctx.fillText(h.done?"✓":GIFTS[h.gift],x+24,y+14);}
+    overlay.classList.add("hidden");
 
-function draw(){
+    gameScreen.classList.add("hidden");
 
-  ctx.clearRect(0,0,canvas.width,canvas.height);
+    menuScreen.classList.remove("hidden");
 
-  // Snowy ground with subtle tile variation.
+  }
 
-  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){ctx.fillStyle=(x+y)%2?"#d9f0f7":"#e8f8fb";ctx.fillRect(x*TILE,y*TILE,TILE,TILE);ctx.strokeStyle="#c5e5ef";ctx.strokeRect(x*TILE,y*TILE,TILE,TILE);}
+  function startGame(index = 0) {
 
-  // Icy blue river bands along the outer village edges.
+    levelIndex = index;
 
-  ctx.fillStyle="#8bd0eb";ctx.fillRect(0,0,canvas.width,18);ctx.fillRect(0,canvas.height-18,canvas.width,18);
+    score = 0;
 
-  walls.forEach(w=>{const x=w.x*TILE,y=w.y*TILE;ctx.fillStyle="#a8dce9";ctx.fillRect(x,y,TILE,TILE);ctx.fillStyle="#fff";ctx.fillRect(x+2,y+2,TILE-4,8);ctx.fillStyle="#7fb9cc";ctx.fillRect(x+4,y+39,TILE-8,5);});
+    beginLevel();
 
-  trees.forEach(t=>drawTree(t.x,t.y));
+    menuScreen.classList.add("hidden");
 
-  houses.forEach(drawHouse);
+    gameScreen.classList.remove("hidden");
 
-  // Gift station and optional factory landmark.
+    closeOverlay();
 
-  let sx=station.x*TILE,sy=station.y*TILE;ctx.fillStyle="#8a4a25";ctx.fillRect(sx+5,sy+15,38,27);ctx.fillStyle="#f9e8c6";ctx.fillRect(sx+2,sy+11,44,9);ctx.fillStyle="#c83e3b";ctx.fillRect(sx+19,sy+19,10,13);ctx.fillStyle="#ffd85e";ctx.fillRect(sx+22,sy+19,4,13);ctx.font="bold 18px sans-serif";ctx.textAlign="center";ctx.fillStyle="#a44d21";ctx.fillText("🎁",sx+24,sy+10);
+    stopLoop();
 
-  if(levelInfo[levelIndex].factory){ctx.fillStyle="#6c3d52";ctx.fillRect(16*TILE,10*TILE,3*TILE,2*TILE);ctx.fillStyle="#fff";ctx.fillRect(16*TILE,10*TILE,3*TILE,8);ctx.fillStyle="#ffd36b";ctx.font="bold 13px sans-serif";ctx.fillText("TOY FACTORY",17.5*TILE,11.3*TILE);}
+    lastTick = performance.now();
 
-  // Small pixel-style Santa in a sleigh with Rudolph.
+    animationId = requestAnimationFrame(loop);
 
-  const px=player.x*TILE,py=player.y*TILE;ctx.save();ctx.translate(px,py);
+  }
 
-  ctx.fillStyle="#8a3d25";ctx.fillRect(-15,3,30,14);ctx.fillStyle="#c62836";ctx.fillRect(-12,-3,24,13);ctx.fillStyle="#fff";ctx.fillRect(-11,7,22,4);ctx.fillStyle="#f4c6a0";ctx.fillRect(-5,-11,10,9);ctx.fillStyle="#d92735";ctx.fillRect(-7,-17,14,7);ctx.fillStyle="#fff";ctx.fillRect(-7,-18,14,3);ctx.fillStyle="#fff";ctx.fillRect(-4,-2,8,3);ctx.fillStyle="#8a4a25";ctx.fillRect(12,0,10,5);ctx.fillStyle="#a55c32";ctx.fillRect(19,-5,9,8);ctx.fillStyle="#fff";ctx.fillRect(19,-7,8,3);ctx.fillStyle="#c92f39";ctx.fillRect(25,-5,4,4);ctx.restore();
+  function beginLevel() {
 
-  // Decorative snowflakes.
+    const cfg = levels[levelIndex];
 
-  if(snowOn){ctx.fillStyle="#fff";snow.forEach(p=>{p.y+=p.v;if(p.y>canvas.height)p.y=0;ctx.globalAlpha=.65;ctx.fillRect(p.x,p.y,2,2);});ctx.globalAlpha=1;}
+    timeLeft = cfg.seconds;
 
-  if(mapOpen){ctx.fillStyle="#183b5a88";ctx.fillRect(0,0,canvas.width,canvas.height);houses.forEach(h=>{ctx.fillStyle=h.done?"#4ca878":COLORS[h.gift];ctx.beginPath();ctx.arc((h.x+.5)*TILE,(h.y+.5)*TILE,9,0,Math.PI*2);ctx.fill();});ctx.fillStyle="#e2a23b";ctx.beginPath();ctx.arc((station.x+.5)*TILE,(station.y+.5)*TILE,10,0,Math.PI*2);ctx.fill();}
+    heldGift = null;
 
-}
+    paused = false;
 
-function toggleMap(){if(paused||ended)return;mapOpen=!mapOpen;$("mapOverlay").classList.toggle("hidden",!mapOpen);}
+    ended = false;
 
-function pause(){if(ended)return;paused=!paused;$("pauseOverlay").classList.toggle("hidden",!paused);if(!paused)lastTime=performance.now();}
+    mapVisible = false;
 
-function menu(){cancelAnimationFrame(animationId);paused=false;ended=false;mapOpen=false;showScreen("menuScreen");}
+    player = { x: 10, y: 6, dirX: 0, dirY: 1 };
 
-function bind(){
+    houses = [];
 
-  $("playBtn").onclick=()=>startLevel(0,true);
+    pickups = [];
 
-  $("levelsBtn").onclick=()=>showScreen("levelsScreen");
+    trees = [];
 
-  $("howtoBtn").onclick=()=>showScreen("howtoScreen");
+    walls = new Set();
 
-  $("optionsBtn").onclick=()=>showScreen("optionsScreen");
+ 
 
-  $("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundToggle").checked=soundOn;beep(600);};
+    // Keep a clear central plaza and the paths leading out from it.
 
-  $("giftInfoBtn").onclick=()=>showScreen("howtoScreen");
+    const reserved = new Set();
 
-  $("scoresBtn").onclick=()=>alert("Your score is shown during each delivery run. Scores are not saved.");
+    for (let y = 5; y <= 7; y++) for (let x = 8; x <= 11; x++) reserved.add(key(x, y));
 
-  $("settingsBtn").onclick=()=>showScreen("optionsScreen");
+    const houseSpots = [[2,2],[17,2],[2,10],[17,10],[6,1],[13,1],[6,11],[13,11]];
 
-  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>showScreen("menuScreen"));
+    houseSpots.slice(0, cfg.houses).forEach((spot, i) => {
 
-  document.querySelectorAll(".level-card").forEach(b=>b.onclick=()=>startLevel(Number(b.dataset.level),true));
+      const type = giftTypes[i % giftTypes.length];
 
-  $("soundToggle").onchange=e=>soundOn=e.target.checked;
+      houses.push({ x: spot[0], y: spot[1], type, delivered: false });
 
-  $("snowToggle").onchange=e=>snowOn=e.target.checked;
+      reserved.add(key(spot[0], spot[1]));
 
-  $("resumeBtn").onclick=pause;
+      reserved.add(key(spot[0], spot[1] + 1));
 
-  $("restartBtn").onclick=()=>startLevel(levelIndex,true);
+    });
 
-  $("pauseHelpBtn").onclick=()=>{paused=false;$("pauseOverlay").classList.add("hidden");showScreen("howtoScreen");};
+    const giftSpots = [[9,5],[10,5],[9,7],[10,7],[7,6],[12,6],[8,4],[11,8]];
 
-  $("pauseMenuBtn").onclick=menu;$("gameMenuBtn").onclick=menu;$("endMenuBtn").onclick=menu;
+    giftSpots.slice(0, cfg.gifts).forEach((spot, i) => {
 
-  $("nextBtn").onclick=startNext;$("replayBtn").onclick=()=>startLevel(levelIndex,true);
+      pickups.push({ x: spot[0], y: spot[1], type: giftTypes[i % giftTypes.length], collected: false });
 
-  $("closeMap").onclick=toggleMap;
+      reserved.add(key(spot[0], spot[1]));
 
-  window.addEventListener("keydown",e=>{
+    });
 
-    if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();
+    let attempts = 0;
 
-    if(currentScreen!=="gameScreen")return;
+    while (trees.length < cfg.trees && attempts < 1200) {
 
-    if(e.key==="Escape"){if(mapOpen){toggleMap();return;}pause();return;}
+      attempts++;
 
-    if(e.key.toLowerCase()==="m"){toggleMap();return;}
+      const x = 1 + Math.floor(Math.random() * (COLS - 2));
 
-    if(e.key===" "){if(!e.repeat)action();return;}
+      const y = 1 + Math.floor(Math.random() * (ROWS - 2));
 
-    if(e.key==="Shift"&&!e.repeat&&!paused&&!ended){const now=performance.now()/1000;if(now>=dashReadyAt){dashUntil=now+5;dashReadyAt=now+20;beep(1000,.12);}return;}
+      const k = key(x, y);
 
-    keys[e.key]=true;
+      if (reserved.has(k) || trees.some(t => t.x === x && t.y === y)) continue;
+
+      // Leave a cross-shaped path from the plaza to the village.
+
+      if ((x >= 8 && x <= 11) || (y >= 5 && y <= 7)) continue;
+
+      trees.push({ x, y });
+
+    }
+
+    updateHUD();
+
+    draw();
+
+  }
+
+  function key(x, y) { return `${x},${y}`; }
+
+  function blocked(x, y) {
+
+    if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return true;
+
+    return trees.some(t => t.x === x && t.y === y);
+
+  }
+
+  function updateHUD() {
+
+    $("levelName").textContent = levels[levelIndex].name;
+
+    $("score").textContent = score;
+
+    $("heldGift").textContent = heldGift ? `${heldGift.emoji} ${heldGift.name}` : "None";
+
+    const mins = Math.floor(timeLeft / 60).toString().padStart(2, "0");
+
+    const secs = Math.ceil(timeLeft % 60).toString().padStart(2, "0");
+
+    $("timer").textContent = `${mins}:${secs}`;
+
+    $("timer").classList.toggle("urgent", timeLeft <= 20);
+
+  }
+
+  function move(dx, dy) {
+
+    if (paused || ended) return;
+
+    player.dirX = dx; player.dirY = dy;
+
+    const nx = player.x + dx, ny = player.y + dy;
+
+    if (!blocked(nx, ny)) { player.x = nx; player.y = ny; }
+
+  }
+
+  function interact() {
+
+    if (paused || ended) return;
+
+    const pickup = pickups.find(p => !p.collected && p.x === player.x && p.y === player.y);
+
+    if (pickup) {
+
+      if (heldGift) { showToast("Deliver your current gift first!"); return; }
+
+      pickup.collected = true;
+
+      heldGift = pickup.type;
+
+      showToast(`${pickup.type.emoji} ${pickup.type.name} collected!`);
+
+      updateHUD(); draw(); return;
+
+    }
+
+    const house = houses.find(h => h.x === player.x && h.y === player.y);
+
+    if (house) {
+
+      if (house.delivered) { showToast("This house has its gift!"); return; }
+
+      if (!heldGift) { showToast("Collect a gift from the plaza first."); return; }
+
+      if (heldGift.id === house.type.id) {
+
+        house.delivered = true; heldGift = null; score += 100;
+
+        showToast("Perfect delivery! +100 points");
+
+        updateHUD(); draw();
+
+        if (houses.every(h => h.delivered)) winLevel();
+
+      } else {
+
+        score = Math.max(0, score - 25);
+
+        showToast("Wrong gift! -25 points. Keep trying.");
+
+        updateHUD();
+
+      }
+
+      return;
+
+    }
+
+    showToast("Nothing to collect or deliver here.");
+
+  }
+
+  function winLevel() {
+
+    ended = true;
+
+    if (levelIndex < levels.length - 1) {
+
+      showOverlay("Wonderful work! 🎄", `<p>Every house in <b>${levels[levelIndex].name}</b> has received its present.</p><p>Your score: <b>${score}</b></p>`, [
+
+        { label: "Next Level →", action: () => startGame(levelIndex + 1) },
+
+        { label: "Main Menu", secondary: true, action: goMenu }
+
+      ]);
+
+    } else {
+
+      showOverlay("Christmas is saved! 🎅", `<p>All three villages are delivered. Santa can head home!</p><p>Final score: <b>${score}</b></p>`, [
+
+        { label: "Play Again", action: () => startGame(0) },
+
+        { label: "Main Menu", secondary: true, action: goMenu }
+
+      ]);
+
+    }
+
+  }
+
+  function loseGame() {
+
+    ended = true;
+
+    showOverlay("Time's up! ⏰", `<p>Santa's delivery time has run out.</p><p>Score: <b>${score}</b></p>`, [
+
+      { label: "Try Again", action: () => startGame(levelIndex) },
+
+      { label: "Main Menu", secondary: true, action: goMenu }
+
+    ]);
+
+  }
+
+  function togglePause() {
+
+    if (ended) return;
+
+    paused = !paused;
+
+    if (paused) {
+
+      showOverlay("Game Paused", "<p>Take a little break. Your timer is paused.</p>", [
+
+        { label: "Resume", action: () => { paused = false; closeOverlay(); lastTick = performance.now(); } },
+
+        { label: "Main Menu", secondary: true, action: goMenu }
+
+      ]);
+
+    } else closeOverlay();
+
+  }
+
+  function loop(now) {
+
+    if (!gameScreen.classList.contains("hidden")) {
+
+      const dt = Math.min((now - lastTick) / 1000, 0.05);
+
+      lastTick = now;
+
+      if (!paused && !ended) {
+
+        timeLeft -= dt;
+
+        if (timeLeft <= 0) { timeLeft = 0; updateHUD(); draw(); loseGame(); return; }
+
+        moveClock += dt;
+
+        const dash = now < dashUntil;
+
+        const interval = dash ? 0.075 : 0.16;
+
+        if (moveClock >= interval) {
+
+          moveClock = 0;
+
+          if (keys.ArrowUp || keys.w) move(0, -1);
+
+          else if (keys.ArrowDown || keys.s) move(0, 1);
+
+          else if (keys.ArrowLeft || keys.a) move(-1, 0);
+
+          else if (keys.ArrowRight || keys.d) move(1, 0);
+
+        }
+
+        updateHUD();
+
+      }
+
+      draw();
+
+      animationId = requestAnimationFrame(loop);
+
+    }
+
+  }
+
+  function stopLoop() {
+
+    if (animationId) cancelAnimationFrame(animationId);
+
+    animationId = null;
+
+  }
+
+ 
+
+  function draw() {
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Snowy ground and subtle tile seams.
+
+    ctx.fillStyle = "#dceff0"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+
+      ctx.fillStyle = (x + y) % 2 ? "#e4f2ed" : "#dceee8";
+
+      ctx.fillRect(x*TILE, y*TILE, TILE, TILE);
+
+      ctx.strokeStyle = "#c5e0dc"; ctx.lineWidth = 1;
+
+      ctx.strokeRect(x*TILE, y*TILE, TILE, TILE);
+
+    }
+
+    // Winding icy lanes, with a central plaza.
+
+    ctx.fillStyle = "#a8dce6";
+
+    ctx.fillRect(8*TILE, 0, 4*TILE, canvas.height);
+
+    ctx.fillRect(0, 5*TILE, canvas.width, 3*TILE);
+
+    ctx.fillStyle = "#c8edf0";
+
+    ctx.fillRect(8*TILE+5, 0, 4*TILE-10, canvas.height);
+
+    ctx.fillRect(0, 5*TILE+5, canvas.width, 3*TILE-10);
+
+    ctx.fillStyle = "#f7f4e6"; ctx.fillRect(8*TILE, 5*TILE, 4*TILE, 3*TILE);
+
+    // Trees
+
+    trees.forEach(t => {
+
+      const cx = t.x*TILE + TILE/2, cy = t.y*TILE + TILE/2;
+
+      ctx.fillStyle = "#805637"; ctx.fillRect(cx-4, cy+8, 8, 13);
+
+      ctx.fillStyle = "#24654d";
+
+      ctx.beginPath(); ctx.moveTo(cx,cy-20);ctx.lineTo(cx-18,cy+10);ctx.lineTo(cx+18,cy+10);ctx.closePath();ctx.fill();
+
+      ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx-20,cy+18);ctx.lineTo(cx+20,cy+18);ctx.closePath();ctx.fill();
+
+      ctx.fillStyle = "#f7ffff";ctx.beginPath();ctx.arc(cx,cy-12,5,0,Math.PI*2);ctx.fill();
+
+    });
+
+    // Houses
+
+    houses.forEach(h => {
+
+      const x = h.x*TILE, y = h.y*TILE;
+
+      ctx.fillStyle = h.delivered ? "#9cc9aa" : "#e7c99a";
+
+      ctx.fillRect(x+6,y+15,36,28);
+
+      ctx.fillStyle = h.delivered ? "#4f876b" : "#a94f48";
+
+      ctx.beginPath();ctx.moveTo(x+2,y+18);ctx.lineTo(x+24,y-1);ctx.lineTo(x+46,y+18);ctx.closePath();ctx.fill();
+
+      ctx.fillStyle = "#fff";ctx.fillRect(x+3,y+15,42,4);
+
+      ctx.fillStyle = "#70442f";ctx.fillRect(x+20,y+27,9,16);
+
+      ctx.font = "16px Arial";ctx.textAlign="center";ctx.fillText(h.delivered ? "✓" : h.type.emoji,x+24,y+12);
+
+    });
+
+    // Gifts in the plaza
+
+    pickups.forEach(p => {
+
+      if (p.collected) return;
+
+      const cx = p.x*TILE+24, cy = p.y*TILE+24;
+
+      ctx.fillStyle = "#fff";ctx.beginPath();ctx.arc(cx,cy,17,0,Math.PI*2);ctx.fill();
+
+      ctx.font = "23px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(p.type.emoji,cx,cy+1);
+
+    });
+
+    // Santa sleigh marker
+
+    const px = player.x*TILE+24, py = player.y*TILE+24;
+
+    ctx.fillStyle = "#174b43";ctx.beginPath();ctx.ellipse(px,py+10,19,8,0,0,Math.PI*2);ctx.fill();
+
+    ctx.font = "30px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎅",px,py-5);
+
+    if (heldGift) { ctx.font="16px Arial";ctx.fillText(heldGift.emoji,px+18,py-20); }
+
+    // Optional minimap
+
+    if (mapVisible) {
+
+      ctx.fillStyle = "#123b36eF";ctx.fillRect(700,12,245,160);
+
+      ctx.fillStyle="#fff";ctx.font="bold 12px Arial";ctx.textAlign="left";ctx.fillText("VILLAGE MAP",714,31);
+
+      houses.forEach(h=>{ctx.fillStyle=h.delivered?"#81d39b":"#f5cf80";ctx.fillRect(714+h.x*10,42+h.y*8,8,7);});
+
+      ctx.fillStyle="#fff";ctx.fillRect(714+player.x*10,42+player.y*8,7,7);
+
+    }
+
+    ctx.textBaseline="alphabetic";
+
+  }
+
+ 
+
+  $("playBtn").addEventListener("click", () => startGame(0));
+
+  $("levelsBtn").addEventListener("click", () => {
+
+    showOverlay("Choose your level", `<p>Choose a village to deliver gifts in.</p><div class="level-choice">${levels.map((l,i)=>`<button data-level="${i}">${i+1}. ${l.name} — ${l.houses} houses</button>`).join("")}</div>`, []);
+
+    overlayContent.querySelectorAll("[data-level]").forEach(btn => btn.addEventListener("click", () => startGame(Number(btn.dataset.level))));
 
   });
 
-  window.addEventListener("keyup",e=>{keys[e.key]=false;});
+  $("howBtn").addEventListener("click", () => showOverlay("How to Play ❄️", `
 
-  window.addEventListener("blur",()=>{keys={};if(currentScreen==="gameScreen"&&!paused&&!ended)pause();});
+    <ul>
 
-}
+      <li>Move Santa with <b>WASD</b> or the <b>arrow keys</b>.</li>
 
-function init(){
+      <li>Stand on a gift and press <b>Space</b> to collect it.</li>
 
-  snow=Array.from({length:90},()=>({x:Math.random()*canvas.width,y:Math.random()*canvas.height,v:.3+Math.random()*.8}));
+      <li>Take it to the house showing the matching symbol and press <b>Space</b>.</li>
 
-  bind();showScreen("menuScreen");
+      <li>You can carry only <b>one gift</b> at a time.</li>
 
-}
+      <li>A correct delivery earns <b>100 points</b>. A wrong delivery costs <b>25 points</b>.</li>
 
-init();
+      <li>Press <b>Shift</b> to dash for 5 seconds. It has a 15-second cooldown.</li>
+
+      <li>Press <b>M</b> to show the map and <b>Esc</b> to pause.</li>
+
+    </ul>`, [{label:"Let's Play!",action:()=>startGame(0)}]));
+
+  $("pauseBtn").addEventListener("click", togglePause);
+
+  $("closeOverlay").addEventListener("click", closeOverlay);
+
+  $("mapBtn").addEventListener("click", () => { mapVisible = !mapVisible; draw(); });
+
+  document.addEventListener("keydown", (e) => {
+
+    const keyName = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
+
+    if (e.key === "Escape" && !gameScreen.classList.contains("hidden")) { togglePause(); return; }
+
+    if ((keyName === " " || e.code === "Space") && !gameScreen.classList.contains("hidden")) { interact(); return; }
+
+    if (keyName === "m" && !gameScreen.classList.contains("hidden")) { mapVisible = !mapVisible; draw(); return; }
+
+    if (e.key === "Shift" && !paused && !ended && !gameScreen.classList.contains("hidden")) {
+
+      const now = performance.now();
+
+      if (now >= dashReadyAt) { dashUntil = now + 5000; dashReadyAt = now + 15000; showToast("Dash activated!"); }
+
+      else showToast("Dash is recharging.");
+
+      return;
+
+    }
+
+    keys[keyName] = true;
+
+  });
+
+  document.addEventListener("keyup", (e) => {
+
+    const keyName = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+    keys[keyName] = false;
+
+  });
+
+  window.addEventListener("blur", () => { keys = {}; });
 
 })();
