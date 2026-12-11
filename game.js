@@ -36,6 +36,8 @@ function buildMap(){
 
  map=Array.from({length:ROWS},()=>Array(COLS).fill(1));
 
+ // Main connected cross-shaped corridors and loops.
+
  const carve=(x1,y1,x2,y2)=>{for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)map[y][x]=0;};
 
  carve(1,1,5,4);carve(1,3,22,4);carve(19,1,22,7);carve(3,3,5,13);
@@ -46,9 +48,15 @@ function buildMap(){
 
  carve(1,13,22,14);carve(21,10,22,14);carve(6,2,8,4);carve(6,2,7,8);
 
+ // Additional openings make alternate routes.
+
  carve(10,3,12,4);carve(12,3,13,8);carve(16,3,17,8);carve(5,8,8,9);
 
+ // A few safe snow-pile obstacles in corridors (not blocking the route).
+
  [[4,4],[9,7],[12,10],[17,12],[2,8],[20,4],[7,12]].forEach(([x,y])=>map[y][x]=2);
+
+ // Ensure endpoints and house approaches stay clear.
 
  [[2,2],[3,2],[4,2],[20,12],[21,12],[19,11],[16,10],[14,12],[10,12]].forEach(([x,y])=>map[y][x]=0);
 
@@ -134,6 +142,8 @@ function interact(){
 
    else {const available=houses.filter(h=>!h.done);if(!available.length){pop("All gifts delivered!",player.x,player.y,"gold");return;}
 
+     // Gift station cycles to the next undelivered house's requested gift.
+
      const target=available[0];player.carry=giftTypes[target.type];burst(player.x+10,player.y+10,"#ffe08a");pop("Collected: "+player.carry.name,player.x,player.y,"good");tone(700,.1,"triangle");tone(930,.12,"triangle");}
 
    return;
@@ -180,6 +190,7 @@ function draw(){
 
  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#16364d");sky.addColorStop(1,"#244e5c");ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
 
+ // Tile map: roads, snow walls, piles.
 
  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
 
@@ -193,6 +204,7 @@ function draw(){
 
  }
 
+ // Decoration and factory.
 
  drawFactory(19*T,1*T);decor.forEach(d=>{if(d.type==="tree")drawTree(d.x,d.y);else drawLamp(d.x,d.y);});
 
@@ -220,12 +232,105 @@ function drawLamp(x,y){ctx.fillStyle="#5a6770";ctx.fillRect(x-2,y-12,4,30);ctx.f
 
 function drawStation(){const x=1*T+2,y=11*T+2;ctx.fillStyle="#8d4d43";ctx.fillRect(x,y+17,64,48);ctx.fillStyle="#f7f0df";ctx.fillRect(x-4,y+12,72,9);ctx.fillStyle="#c94f58";ctx.beginPath();ctx.moveTo(x-6,y+15);ctx.lineTo(x+32,y-9);ctx.lineTo(x+70,y+15);ctx.fill();ctx.fillStyle="#ffd166";ctx.font="bold 10px Nunito";ctx.fillText("GIFT HUB",x+7,y+35);ctx.fillStyle="#5c3f49";ctx.fillRect(x+25,y+42,15,23);ctx.fillStyle="#ff5964";ctx.fillRect(x+7,y+45,12,12);ctx.fillStyle="#fff";ctx.fillRect(x+12,y+45,3,12);ctx.fillRect(x+7,y+49,12,3);}
 
-function drawHouse(h){const x=h.x,y=h.y;ctx.fillStyle=h.done?"#7eae9a":"#b86b58";ctx.fillRect(x,y+13,h.w,h.h-13);ctx.fillStyle="#f4f3df";ctx.fillRect(x-4,y+10,h.w+8,6);ctx.fillStyle=h.done?"#4c8a77":"#8b4b51";ctx.beginPath();ctx.moveTo(x-5,y+13);ctx.lineTo(x+h.w/2,y-8);ctx.lineTo(x+h.w+5,y+13);ctx.fill();ctx.fillStyle="#533d49";ctx.fillRect(x+12,y+24,9,20);ctx.fillStyle="#f6d68d";ctx.fillRect(x+3,y+20,8,8);ctx.fillRect(x+23,y+20,8,8);ctx.fillStyle="#fff";ctx.font="bold 13px Nunito";ctx.textAlign="center";ctx.fillText(h.done?"✓":giftTypes[h.type].symbol,x+h.w/2,y-12);ctx.textAlign="left";if(!h.done){ctx.fillStyle="#18384a";ctx.font="bold 10px Nunito";ctx.fillText(giftTypes[h.type].name.split(" ")[0],x-3,y+h.h+13);}}
+function drawHouse(h){
+
+ const x=h.x,y=h.y,done=h.done;
+
+ ctx.save();
+
+ // Soft footprint keeps each tiny house visually grounded in its road tile.
+
+ ctx.fillStyle="#557d78";ctx.globalAlpha=.22;
+
+ ctx.beginPath();ctx.ellipse(x+16,y+29,19,5,0,0,Math.PI*2);ctx.fill();
+
+ ctx.globalAlpha=1;
+
+ 
+
+ // Compact gingerbread walls with a clean rectangular silhouette.
+
+ ctx.fillStyle=done?"#6da78e":"#a85f4d";
+
+ ctx.fillRect(x+4,y+11,24,19);
+
+ ctx.fillStyle=done?"#4f8d78":"#7e493f";
+
+ ctx.fillRect(x+4,y+26,24,4);
+
+ 
+
+ // Roof: symmetrical gable with a snow cap and crisp edges.
+
+ ctx.fillStyle=done?"#3d806d":"#8b4148";
+
+ ctx.beginPath();
+
+ ctx.moveTo(x-3,y+13);ctx.lineTo(x+16,y-8);ctx.lineTo(x+35,y+13);
+
+ ctx.closePath();ctx.fill();
+
+ ctx.strokeStyle="#fffaf0";ctx.lineWidth=3;ctx.lineJoin="round";
+
+ ctx.beginPath();ctx.moveTo(x-4,y+12);ctx.lineTo(x+16,y-9);ctx.lineTo(x+36,y+12);ctx.stroke();
+
+ 
+
+ // Frosting trim along the eaves.
+
+ ctx.strokeStyle="#fff4df";ctx.lineWidth=2;
+
+ ctx.beginPath();ctx.moveTo(x+2,y+13);ctx.lineTo(x+30,y+13);ctx.stroke();
+
+ for(let i=0;i<5;i++){
+
+   ctx.fillStyle="#fff4df";ctx.beginPath();ctx.arc(x+5+i*5.5,y+15,1.3,0,Math.PI*2);ctx.fill();
+
+ }
+
+ 
+
+ // Two bright windows and a centered door.
+
+ ctx.fillStyle="#f7d78e";ctx.fillRect(x+7,y+17,6,6);ctx.fillRect(x+19,y+17,6,6);
+
+ ctx.strokeStyle="#fff0c8";ctx.lineWidth=1;
+
+ ctx.strokeRect(x+7,y+17,6,6);ctx.strokeRect(x+19,y+17,6,6);
+
+ ctx.fillStyle="#63434a";ctx.fillRect(x+14,y+22,5,8);
+
+ ctx.fillStyle="#f6d58d";ctx.fillRect(x+17,y+25,1,1);
+
+ 
+
+ // Small candy decorations on the front wall.
+
+ ctx.fillStyle="#f6e8cf";ctx.fillRect(x+5,y+25,3,2);ctx.fillRect(x+24,y+25,3,2);
+
+ 
+
+ // Requested-gift marker is a separate badge, not text painted over the roof.
+
+ ctx.fillStyle="#17384a";ctx.beginPath();ctx.arc(x+16,y-12,8,0,Math.PI*2);ctx.fill();
+
+ ctx.fillStyle=done?"#a8f0cf":"#fff0c2";
+
+ ctx.font="bold 11px Nunito";ctx.textAlign="center";ctx.textBaseline="middle";
+
+ ctx.fillText(done?"✓":giftTypes[h.type].symbol,x+16,y-12);
+
+ ctx.textAlign="left";ctx.textBaseline="alphabetic";
+
+ ctx.restore();
+
+}
 
 function drawPlayer(){const x=player.x,y=player.y;const bob=Math.sin(player.frame*1.3)*1.5;ctx.save();ctx.translate(x+player.w/2,y+player.h/2+bob);
 
  if(player.dash>0){ctx.globalAlpha=.25;ctx.fillStyle="#ffe38b";ctx.beginPath();ctx.ellipse(-12,5,28,10,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
 
+ // sleigh runners
 
  ctx.strokeStyle="#9d4f3e";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-19,11);ctx.quadraticCurveTo(0,18,19,11);ctx.stroke();
 
@@ -233,6 +338,7 @@ function drawPlayer(){const x=player.x,y=player.y;const bob=Math.sin(player.fram
 
  ctx.fillStyle="#946343";ctx.fillRect(7,-5,15,11);ctx.fillRect(17,-9,7,8);ctx.fillStyle="#d94148";ctx.fillRect(22,-7,5,5);ctx.strokeStyle="#e6d5a6";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(19,-10);ctx.lineTo(16,-17);ctx.lineTo(13,-19);ctx.moveTo(20,-10);ctx.lineTo(24,-17);ctx.lineTo(28,-18);ctx.stroke();
 
+ // Santa pixel-art body/head
 
  ctx.fillStyle="#c83e4e";ctx.fillRect(-13,-6,19,17);ctx.fillStyle="#f5e8d4";ctx.fillRect(-13,5,19,4);ctx.fillStyle="#fff";ctx.fillRect(-10,-15,14,9);ctx.fillStyle="#e8c5a4";ctx.fillRect(-8,-21,12,10);ctx.fillStyle="#c83e4e";ctx.fillRect(-10,-25,15,6);ctx.fillRect(1,-29,7,7);ctx.fillStyle="#fff";ctx.fillRect(-11,-19,15,3);ctx.fillRect(-5,-12,8,5);ctx.fillStyle="#f8d87c";ctx.fillRect(-5,-2,4,4);
 
