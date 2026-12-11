@@ -1,3 +1,4 @@
+
 (() => {
 
 "use strict";
@@ -34,31 +35,67 @@ const rand=(a,b)=>Math.random()*(b-a)+a;
 
 function buildMap(){
 
+ // A connected backtracking maze: narrow snowy lanes, frequent turns and a few loops.
+
  map=Array.from({length:ROWS},()=>Array(COLS).fill(1));
 
- // Main connected cross-shaped corridors and loops.
+ const nodes=[];
 
- const carve=(x1,y1,x2,y2)=>{for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)map[y][x]=0;};
+ for(let y=1;y<ROWS-1;y+=2)for(let x=1;x<COLS-1;x+=2)nodes.push([x,y]);
 
- carve(1,1,5,4);carve(1,3,22,4);carve(19,1,22,7);carve(3,3,5,13);
+ const seen=new Set();
 
- carve(3,11,20,13);carve(18,6,20,13);carve(8,6,20,8);carve(8,6,10,13);
+ const key=(x,y)=>x+","+y;
 
- carve(11,9,16,11);carve(14,8,16,13);carve(1,7,5,9);carve(1,7,3,13);
+ const stack=[[1,1]];map[1][1]=0;seen.add(key(1,1));
 
- carve(1,13,22,14);carve(21,10,22,14);carve(6,2,8,4);carve(6,2,7,8);
+ while(stack.length){
 
- // Additional openings make alternate routes.
+   const [x,y]=stack[stack.length-1];
 
- carve(10,3,12,4);carve(12,3,13,8);carve(16,3,17,8);carve(5,8,8,9);
+   const options=[[0,-2],[2,0],[0,2],[-2,0]]
 
- // A few safe snow-pile obstacles in corridors (not blocking the route).
+     .map(([dx,dy])=>[x+dx,y+dy,dx,dy])
 
- [[4,4],[9,7],[12,10],[17,12],[2,8],[20,4],[7,12]].forEach(([x,y])=>map[y][x]=2);
+     .filter(([nx,ny])=>nx>0&&ny>0&&nx<COLS-1&&ny<ROWS-1&&!seen.has(key(nx,ny)));
 
- // Ensure endpoints and house approaches stay clear.
+   if(!options.length){stack.pop();continue;}
 
- [[2,2],[3,2],[4,2],[20,12],[21,12],[19,11],[16,10],[14,12],[10,12]].forEach(([x,y])=>map[y][x]=0);
+   const [nx,ny,dx,dy]=options[Math.floor(Math.random()*options.length)];
+
+   map[y+dy/2][x+dx/2]=0;map[ny][nx]=0;seen.add(key(nx,ny));stack.push([nx,ny]);
+
+ }
+
+ // Open a handful of cross-links so the maze has alternate routes, not one long dead-end chain.
+
+ for(let i=0;i<18;i++){
+
+   const x=2+Math.floor(Math.random()*(COLS-4));
+
+   const y=2+Math.floor(Math.random()*(ROWS-4));
+
+   if(map[y][x]===1 && ((map[y-1][x]===0&&map[y+1][x]===0)||(map[y][x-1]===0&&map[y][x+1]===0)))map[y][x]=0;
+
+ }
+
+ // Start area, gift hub, factory apron and house doorways must remain accessible.
+
+ const clear=(cx,cy,rx=1,ry=1)=>{for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++)if(y>0&&x>0&&y<ROWS-1&&x<COLS-1)map[y][x]=0;};
+
+ clear(2,2,1,1);
+
+ clear(1,11,1,1);
+
+ clear(19,2,2,2);
+
+ [[20,12],[19,10],[16,10],[14,12],[10,12]].forEach(([x,y])=>clear(x,y,1,1));
+
+ // Keep a clear perimeter wall for a tidy playfield boundary.
+
+ for(let x=0;x<COLS;x++){map[0][x]=1;map[ROWS-1][x]=1;}
+
+ for(let y=0;y<ROWS;y++){map[y][0]=1;map[y][COLS-1]=1;}
 
 }
 
@@ -76,7 +113,17 @@ function buildWorld(){
 
  decor=[];
 
- for(let i=0;i<45;i++){let x=Math.floor(rand(1,COLS-1)),y=Math.floor(rand(1,ROWS-1));if(map[y][x]===1)decor.push({x:x*T+rand(5,34),y:y*T+rand(5,34),type:Math.random()<.5?"tree":"lamp"});}
+ const reserved=[[1,11],[19,2],[20,12],[19,10],[16,10],[14,12],[10,12],[2,2]];
+
+ for(let i=0;i<28;i++){
+
+   let x=Math.floor(rand(1,COLS-1)),y=Math.floor(rand(1,ROWS-1));
+
+   if(map[y][x]===1&&!reserved.some(([rx,ry])=>Math.abs(rx-x)<2&&Math.abs(ry-y)<2))
+
+     decor.push({x:x*T+rand(8,32),y:y*T+rand(8,32),type:Math.random()<.62?"tree":"lamp"});
+
+ }
 
  snow=Array.from({length:90},()=>({x:rand(0,W),y:rand(0,H),r:rand(1,3),v:rand(20,65)}));
 
@@ -190,17 +237,59 @@ function draw(){
 
  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#16364d");sky.addColorStop(1,"#244e5c");ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
 
- // Tile map: roads, snow walls, piles.
+ // Textured winter maze: raised snow-brick walls and softly varied packed-snow lanes.
 
  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
 
    const v=map[y][x],px=x*T,py=y*T;
 
-   if(v===1){ctx.fillStyle="#e9f5ec";ctx.fillRect(px,py,T,T);ctx.fillStyle="#b9d9dc";ctx.fillRect(px,py+34,T,6);ctx.fillStyle="#d2e8e8";ctx.fillRect(px+3,py+3,T-6,T-6);}
+   if(v===1){
 
-   else{ctx.fillStyle=((x+y)%2)?"#b8d9d7":"#c5e2dd";ctx.fillRect(px,py,T,T);ctx.fillStyle="#d8efea";ctx.fillRect(px+2,py+2,T-4,T-4);ctx.strokeStyle="#b0d0cf";ctx.lineWidth=1;ctx.strokeRect(px+.5,py+.5,T-1,T-1);}
+     ctx.fillStyle="#d8ece8";ctx.fillRect(px,py,T,T);
 
-   if(v===2){ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(px+20,py+21,13,0,Math.PI*2);ctx.fill();ctx.fillStyle="#d7e8e8";ctx.beginPath();ctx.arc(px+12,py+25,8,0,Math.PI*2);ctx.fill();ctx.fillStyle="#9bb9bd";ctx.fillRect(px+8,py+30,24,4);}
+     ctx.fillStyle="#b4d4d2";ctx.fillRect(px,py+T-5,T,5);
+
+     ctx.fillStyle="#edf8f3";ctx.fillRect(px+2,py+2,T-4,T-9);
+
+     ctx.fillStyle="#c5dfdc";ctx.fillRect(px+3,py+T-9,T-6,3);
+
+     // Small icy highlights make each wall block feel raised.
+
+     ctx.fillStyle="#f8fffb";ctx.fillRect(px+5,py+5,10,2);
+
+     ctx.fillStyle="#c0dcda";ctx.fillRect(px+T-5,py+7,2,T-16);
+
+     if((x+y)%3===0){ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(px+29,py+12,1.8,0,Math.PI*2);ctx.fill();}
+
+   }else{
+
+     ctx.fillStyle=((x+y)%2)?"#b9dcd4":"#c9e6dc";ctx.fillRect(px,py,T,T);
+
+     ctx.fillStyle="#d9eee4";ctx.fillRect(px+2,py+2,T-4,T-4);
+
+     ctx.strokeStyle="#b1d2ca";ctx.lineWidth=1;ctx.strokeRect(px+.5,py+.5,T-1,T-1);
+
+     // Packed-snow stepping stones and tiny icy flecks.
+
+     ctx.fillStyle="#b1d2c9";
+
+     if((x*7+y*3)%5===0){ctx.beginPath();ctx.ellipse(px+12,py+28,5,2, -.25,0,Math.PI*2);ctx.fill();}
+
+     if((x*3+y*11)%7===0){ctx.fillStyle="#f8fffa";ctx.beginPath();ctx.arc(px+30,py+9,1.5,0,Math.PI*2);ctx.fill();}
+
+   }
+
+   if(v===2){
+
+     ctx.fillStyle="#f9fffb";ctx.beginPath();ctx.arc(px+19,py+20,13,0,Math.PI*2);ctx.fill();
+
+     ctx.fillStyle="#d7eae5";ctx.beginPath();ctx.arc(px+12,py+25,8,0,Math.PI*2);ctx.fill();
+
+     ctx.fillStyle="#9bbfba";ctx.fillRect(px+8,py+30,24,4);
+
+     ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(px+14,py+13,3,0,Math.PI*2);ctx.fill();
+
+   }
 
  }
 
@@ -224,7 +313,55 @@ function draw(){
 
 }
 
-function drawFactory(x,y){ctx.fillStyle="#9b4b4b";ctx.fillRect(x,y+30,150,95);ctx.fillStyle="#eaf5ec";ctx.fillRect(x-8,y+22,166,15);ctx.fillStyle="#477d79";ctx.beginPath();ctx.moveTo(x-10,y+25);ctx.lineTo(x+75,y-18);ctx.lineTo(x+160,y+25);ctx.fill();ctx.fillStyle="#f3d28a";ctx.font="bold 13px Nunito";ctx.fillText("TOY FACTORY",x+28,y+53);ctx.fillStyle="#543b49";ctx.fillRect(x+18,y+72,29,53);ctx.fillRect(x+105,y+72,29,53);ctx.fillStyle="#f5d48c";ctx.fillRect(x+20,y+74,25,3);}
+function drawFactory(x,y){
+
+ ctx.save();
+
+ // chimney and smoke puffs
+
+ ctx.fillStyle="#82464a";ctx.fillRect(x+105,y-13,23,47);
+
+ ctx.fillStyle="#e8f5ef";ctx.fillRect(x+101,y-17,31,7);
+
+ ctx.fillStyle="#d9eee8";ctx.beginPath();ctx.arc(x+119,y-27,5,0,Math.PI*2);ctx.arc(x+130,y-37,4,0,Math.PI*2);ctx.fill();
+
+ // main factory walls
+
+ ctx.fillStyle="#8d424b";ctx.fillRect(x,y+25,150,100);
+
+ ctx.fillStyle="#bd5c55";ctx.fillRect(x+7,y+32,136,85);
+
+ ctx.fillStyle="#7d3b45";ctx.fillRect(x-5,y+20,160,12);
+
+ // snow roof with proper proportions
+
+ ctx.fillStyle="#a74650";ctx.beginPath();ctx.moveTo(x-10,y+25);ctx.lineTo(x+75,y-20);ctx.lineTo(x+160,y+25);ctx.closePath();ctx.fill();
+
+ ctx.strokeStyle="#f8fff5";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x-10,y+24);ctx.lineTo(x+75,y-21);ctx.lineTo(x+160,y+24);ctx.stroke();
+
+ // signboard
+
+ ctx.fillStyle="#f6d58a";ctx.fillRect(x+27,y+40,96,18);
+
+ ctx.fillStyle="#773b45";ctx.font="bold 11px Nunito";ctx.textAlign="center";ctx.fillText("TOY FACTORY",x+75,y+53);
+
+ // loading doors
+
+ ctx.fillStyle="#543b49";ctx.fillRect(x+17,y+70,31,55);ctx.fillRect(x+103,y+70,31,55);
+
+ ctx.fillStyle="#f3cd83";ctx.fillRect(x+20,y+73,25,3);ctx.fillRect(x+106,y+73,25,3);
+
+ // lit windows
+
+ ctx.fillStyle="#ffe3a0";ctx.fillRect(x+58,y+73,17,19);ctx.fillRect(x+79,y+73,17,19);
+
+ ctx.fillStyle="#b95a53";ctx.fillRect(x+65,y+73,3,19);ctx.fillRect(x+58,y+81,17,2);
+
+ ctx.fillRect(x+86,y+73,3,19);ctx.fillRect(x+79,y+81,17,2);
+
+ ctx.restore();
+
+}
 
 function drawTree(x,y){ctx.fillStyle="#81503f";ctx.fillRect(x-4,y+12,8,13);ctx.fillStyle="#277a65";for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(x,y-18+i*11);ctx.lineTo(x-15+i*2,y+8+i*7);ctx.lineTo(x+15-i*2,y+8+i*7);ctx.fill();}ctx.fillStyle="#ffd166";ctx.fillRect(x-2,y-17,4,4);}
 
@@ -234,93 +371,69 @@ function drawStation(){const x=1*T+2,y=11*T+2;ctx.fillStyle="#8d4d43";ctx.fillRe
 
 function drawHouse(h){
 
- const x=h.x,y=h.y,done=h.done;
+ const cx=h.x+16, base=h.y+34, done=h.done;
 
  ctx.save();
 
- // Soft footprint keeps each tiny house visually grounded in its road tile.
+ // soft footprint
 
- ctx.fillStyle="#557d78";ctx.globalAlpha=.22;
+ ctx.fillStyle="#638e85";ctx.globalAlpha=.22;
 
- ctx.beginPath();ctx.ellipse(x+16,y+29,19,5,0,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.ellipse(cx,base+5,27,7,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
 
- ctx.globalAlpha=1;
+ // cottage body
 
- 
+ ctx.fillStyle=done?"#6eaa91":"#bd7555";
 
- // Compact gingerbread walls with a clean rectangular silhouette.
+ ctx.fillRect(cx-21,base-27,42,30);
 
- ctx.fillStyle=done?"#6da78e":"#a85f4d";
+ ctx.fillStyle=done?"#4b8c76":"#8c4b45";ctx.fillRect(cx-21,base-2,42,5);
 
- ctx.fillRect(x+4,y+11,24,19);
+ // gabled roof with dark fascia and thick snow cap
 
- ctx.fillStyle=done?"#4f8d78":"#7e493f";
+ ctx.fillStyle=done?"#367c6a":"#a43f50";
 
- ctx.fillRect(x+4,y+26,24,4);
+ ctx.beginPath();ctx.moveTo(cx-28,base-24);ctx.lineTo(cx,base-55);ctx.lineTo(cx+28,base-24);ctx.closePath();ctx.fill();
 
- 
+ ctx.strokeStyle="#fffdf2";ctx.lineWidth=4;ctx.lineJoin="round";
 
- // Roof: symmetrical gable with a snow cap and crisp edges.
+ ctx.beginPath();ctx.moveTo(cx-29,base-24);ctx.lineTo(cx,base-56);ctx.lineTo(cx+29,base-24);ctx.stroke();
 
- ctx.fillStyle=done?"#3d806d":"#8b4148";
+ ctx.strokeStyle="#e7f5ed";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx-22,base-23);ctx.lineTo(cx+22,base-23);ctx.stroke();
 
- ctx.beginPath();
+ // windows with warm glow and crossbars
 
- ctx.moveTo(x-3,y+13);ctx.lineTo(x+16,y-8);ctx.lineTo(x+35,y+13);
+ for(const wx of [cx-15,cx+7]){
 
- ctx.closePath();ctx.fill();
+   ctx.fillStyle="#f8d98f";ctx.fillRect(wx,base-18,9,10);
 
- ctx.strokeStyle="#fffaf0";ctx.lineWidth=3;ctx.lineJoin="round";
+   ctx.strokeStyle="#fff0c5";ctx.lineWidth=1.5;ctx.strokeRect(wx,base-18,9,10);
 
- ctx.beginPath();ctx.moveTo(x-4,y+12);ctx.lineTo(x+16,y-9);ctx.lineTo(x+36,y+12);ctx.stroke();
-
- 
-
- // Frosting trim along the eaves.
-
- ctx.strokeStyle="#fff4df";ctx.lineWidth=2;
-
- ctx.beginPath();ctx.moveTo(x+2,y+13);ctx.lineTo(x+30,y+13);ctx.stroke();
-
- for(let i=0;i<5;i++){
-
-   ctx.fillStyle="#fff4df";ctx.beginPath();ctx.arc(x+5+i*5.5,y+15,1.3,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle="#d49a55";ctx.fillRect(wx+4,base-18,1,10);ctx.fillRect(wx,base-13,9,1);
 
  }
 
- 
+ // centered door
 
- // Two bright windows and a centered door.
+ ctx.fillStyle="#62434a";ctx.fillRect(cx-4,base-15,9,18);
 
- ctx.fillStyle="#f7d78e";ctx.fillRect(x+7,y+17,6,6);ctx.fillRect(x+19,y+17,6,6);
+ ctx.fillStyle="#f5d18b";ctx.fillRect(cx+2,base-7,2,2);
 
- ctx.strokeStyle="#fff0c8";ctx.lineWidth=1;
+ // frosting trim and candy dots
 
- ctx.strokeRect(x+7,y+17,6,6);ctx.strokeRect(x+19,y+17,6,6);
+ ctx.fillStyle="#fff4df";ctx.fillRect(cx-22,base-24,44,3);
 
- ctx.fillStyle="#63434a";ctx.fillRect(x+14,y+22,5,8);
+ for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(cx-17+i*7,base-20,1.4,0,Math.PI*2);ctx.fill();}
 
- ctx.fillStyle="#f6d58d";ctx.fillRect(x+17,y+25,1,1);
+ // floating requested-gift medallion, deliberately above roof
 
- 
+ ctx.fillStyle="#17384a";ctx.beginPath();ctx.arc(cx,base-66,10,0,Math.PI*2);ctx.fill();
 
- // Small candy decorations on the front wall.
+ ctx.strokeStyle="#f8e5b3";ctx.lineWidth=1.5;ctx.stroke();
 
- ctx.fillStyle="#f6e8cf";ctx.fillRect(x+5,y+25,3,2);ctx.fillRect(x+24,y+25,3,2);
+ ctx.fillStyle=done?"#a8f0cf":"#fff0c2";ctx.font="bold 12px Nunito";
 
- 
-
- // Requested-gift marker is a separate badge, not text painted over the roof.
-
- ctx.fillStyle="#17384a";ctx.beginPath();ctx.arc(x+16,y-12,8,0,Math.PI*2);ctx.fill();
-
- ctx.fillStyle=done?"#a8f0cf":"#fff0c2";
-
- ctx.font="bold 11px Nunito";ctx.textAlign="center";ctx.textBaseline="middle";
-
- ctx.fillText(done?"✓":giftTypes[h.type].symbol,x+16,y-12);
-
- ctx.textAlign="left";ctx.textBaseline="alphabetic";
+ ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(done?"✓":giftTypes[h.type].symbol,cx,base-66);
 
  ctx.restore();
 
