@@ -1,217 +1,372 @@
 <!DOCTYPE html>
-
 <html lang="en">
-
 <head>
-
-  <meta charset="UTF-8">
-
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <meta name="theme-color" content="#10243a">
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SLEIGH WHAT?! — The 90-Second Christmas Rush</title>
-
-  <link rel="stylesheet" href="style.css?v=3">
-
+  <meta name="description" content="Navigate a snowy Christmas village maze with Santa and Rudolph, collect requested gifts from the Toy Factory, and deliver them before the 90-second timer hits zero." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
-
 <body>
+  <div id="app" class="app-shell">
+    <!-- START SCREEN -->
+    <section id="screen-start" class="screen screen--active" aria-label="Main Menu">
+      <canvas id="start-bg-canvas" class="backdrop-canvas" aria-hidden="true"></canvas>
+      <div class="backdrop-scrim" aria-hidden="true"></div>
 
-  <main class="shell">
+      <div class="start-content">
+        <div class="title-block">
+          <p class="subtitle-kicker">Christmas Eve Arcade Maze</p>
+          <h1 class="game-logo">SLEIGH WHAT?!</h1>
+          <p class="game-subtitle">THE 90-SECOND CHRISTMAS RUSH</p>
+        </div>
 
-    <header class="topbar">
-
-      <div class="brand"><span class="brand-mark">✦</span><span>SLEIGH WHAT?!</span></div>
-
-      <div class="top-tag">THE 90-SECOND CHRISTMAS RUSH</div>
-
-      <button class="icon-btn" id="soundQuick" aria-label="Toggle sound">♫</button>
-
-    </header>
-
- 
-
-    <section class="game-frame">
-
-      <canvas id="game" width="960" height="640" aria-label="Sleigh What Christmas maze game"></canvas>
-
- 
-
-      <section class="screen active" id="menuScreen">
-
-        <div class="menu-art">
-
-          <div class="moon"></div><div class="menu-snow snow-a"></div><div class="menu-snow snow-b"></div>
-
-          <div class="menu-copy">
-
-            <p class="eyebrow">NORTH POLE DELIVERY DIVISION PRESENTS</p>
-
-            <h1>SLEIGH<br><em>WHAT?!</em></h1>
-
-            <p class="subtitle">THE 90-SECOND CHRISTMAS RUSH</p>
-
-            <p class="menu-desc">One sleigh. Five gifts. A whole village waiting.</p>
-
-            <div class="menu-actions">
-
-              <button class="primary" id="playBtn">LET'S RIDE <span>➜</span></button>
-
-              <button class="secondary" id="howBtn">HOW TO PLAY</button>
-
-              <button class="secondary" id="settingsBtn">SETTINGS</button>
-
-            </div>
-
+        <nav class="menu-actions" aria-label="Main Menu Actions">
+          <button id="btn-play" class="btn btn--primary btn--lg" type="button">Play</button>
+          <div class="menu-secondary-row">
+            <button id="btn-how-to-play" class="btn btn--secondary" type="button">How to Play</button>
+            <button id="btn-settings" class="btn btn--secondary" type="button">Settings</button>
           </div>
+        </nav>
 
-          <div class="menu-village" aria-hidden="true">
-
-            <div class="factory"><span>TOY CO.</span><i></i><b></b></div>
-
-            <div class="cabin cabin-one"><i></i></div><div class="cabin cabin-two"><i></i></div>
-
-            <div class="tree tree-one">✦</div><div class="tree tree-two">✦</div>
-
-            <div class="sled-art"><span class="santa-art">S</span><span class="deer-art">R</span><b>━━━━</b></div>
-
-          </div>
-
-        </div>
-
-      </section>
-
- 
-
-      <section class="screen panel-screen" id="howScreen">
-
-        <div class="panel">
-
-          <p class="eyebrow">FIELD MANUAL / 01</p><h2>HOW TO PLAY</h2>
-
-          <div class="instructions">
-
-            <div><strong>MOVE</strong><span>WASD or arrow keys</span></div>
-
-            <div><strong>COLLECT / DELIVER</strong><span>SPACE near the gift station or a house</span></div>
-
-            <div><strong>REINDEER DASH</strong><span>Hold SHIFT for a short speed burst</span></div>
-
-            <div><strong>MINI-MAP</strong><span>M toggles the map</span></div>
-
-            <div><strong>PAUSE</strong><span>ESC pauses the rush</span></div>
-
-          </div>
-
-          <p class="rule-note">Collect one gift at the station, then find the house requesting it. Correct delivery earns <b>+100</b>. Wrong house costs <b>−25</b> and keeps your gift.</p>
-
-          <div class="gift-legend" id="giftLegend"></div>
-
-          <button class="primary back-btn" data-back="menuScreen">GOT IT</button>
-
-        </div>
-
-      </section>
-
- 
-
-      <section class="screen panel-screen" id="settingsScreen">
-
-        <div class="panel">
-
-          <p class="eyebrow">TUNE YOUR SLEIGH / 02</p><h2>SETTINGS</h2>
-
-          <label class="setting-row">Background music <input type="checkbox" id="musicToggle" checked></label>
-
-          <label class="setting-row">Sound effects <input type="checkbox" id="sfxToggle" checked></label>
-
-          <label class="setting-row">Falling snow <input type="checkbox" id="snowToggle" checked></label>
-
-          <p class="small-note">Audio begins after your first click, as required by browser sound permissions.</p>
-
-          <button class="primary back-btn" data-back="menuScreen">SAVE & RETURN</button>
-
-        </div>
-
-      </section>
-
- 
-
-      <section class="screen panel-screen" id="briefScreen">
-
-        <div class="panel briefing">
-
-          <p class="eyebrow">CHRISTMAS EVE / 23:59</p><h2>THE VILLAGE NEEDS YOU.</h2>
-
-          <p>The toy factory has packed the presents, but the village roads are a snowy maze. Deliver as many matching gifts as you can before the clock strikes midnight.</p>
-
-          <div class="brief-stats"><span>⏱ <b>90 SECONDS</b></span><span>🎁 <b>5 DELIVERIES</b></span><span>⭐ <b>+100 EACH</b></span></div>
-
-          <button class="primary" id="startGameBtn">START THE RUSH</button>
-
-          <button class="text-btn" data-back="menuScreen">BACK TO MENU</button>
-
-        </div>
-
-      </section>
-
- 
-
-      <section class="screen panel-screen" id="pauseScreen">
-
-        <div class="panel">
-
-          <p class="eyebrow">TIME OUT, SANTA</p><h2>PAUSED</h2>
-
-          <button class="primary" id="resumeBtn">RESUME</button>
-
-          <button class="secondary wide" id="restartBtn">RESTART RUSH</button>
-
-          <button class="text-btn" id="pauseMenuBtn">MAIN MENU</button>
-
-        </div>
-
-      </section>
-
- 
-
-      <section class="screen panel-screen" id="endScreen">
-
-        <div class="panel">
-
-          <p class="eyebrow">DELIVERY REPORT / NORTH POLE</p><h2 id="endTitle">NICE WORK!</h2>
-
-          <p id="endMessage">The village is a little brighter tonight.</p>
-
-          <div class="result-grid">
-
-            <div><strong id="finalScore">0</strong><span>FINAL SCORE</span></div>
-
-            <div><strong id="correctCount">0</strong><span>CORRECT</span></div>
-
-            <div><strong id="wrongCount">0</strong><span>WRONG</span></div>
-
-            <div><strong id="timeLeft">0s</strong><span>TIME LEFT</span></div>
-
-          </div>
-
-          <button class="primary" id="replayBtn">PLAY AGAIN</button>
-
-          <button class="secondary wide" id="endMenuBtn">MAIN MENU</button>
-
-        </div>
-
-      </section>
-
+        <p id="start-best-score" class="best-record" aria-live="polite"></p>
+      </div>
     </section>
 
-    <footer><span>✦ NORTH POLE ARCADE</span><span>MADE FOR CHRISTMAS CHAOS</span><span>© SLEIGH WHAT?!</span></footer>
+    <!-- MISSION BRIEFING SCREEN -->
+    <section id="screen-briefing" class="screen" aria-label="Mission Briefing" hidden>
+      <div class="panel-stage">
+        <div class="arcade-card arcade-card--wide">
+          <header class="card-header">
+            <p class="card-kicker">Christmas Eve Dispatch</p>
+            <h2 class="card-title">Santa's Urgent Mission</h2>
+          </header>
 
-  </main>
+          <div class="briefing-layout">
+            <div class="briefing-story">
+              <p class="prose">
+                Midnight is just <strong>90 seconds</strong> away, and the village wish lists just arrived!
+                With Rudolph trotting beside you, weave through the snowy village lanes, grab the right
+                present from the Toy Factory Gift Station, and deliver it to the matching gingerbread house.
+              </p>
 
-  <script src="game.js?v=3"></script>
+              <div class="briefing-rules-grid">
+                <div class="rule-block">
+                  <span class="rule-value text-gold">+100 pts</span>
+                  <span class="rule-label">Correct House Delivery</span>
+                </div>
+                <div class="rule-block">
+                  <span class="rule-value text-red">-25 pts</span>
+                  <span class="rule-label">Wrong House (Gift Kept)</span>
+                </div>
+                <div class="rule-block">
+                  <span class="rule-value text-ice">1 Gift</span>
+                  <span class="rule-label">Max Carried at Once</span>
+                </div>
+                <div class="rule-block">
+                  <span class="rule-value text-green">5s / 15s</span>
+                  <span class="rule-label">Reindeer Dash &amp; Cooldown</span>
+                </div>
+              </div>
+            </div>
 
+            <div class="briefing-gifts">
+              <h3 class="section-label">Village Gift Requests</h3>
+              <ul class="gift-legend-list" id="briefing-gift-list"></ul>
+            </div>
+          </div>
+
+          <footer class="card-footer">
+            <button id="btn-briefing-back" class="btn btn--ghost" type="button">Back</button>
+            <button id="btn-begin-rush" class="btn btn--primary btn--lg" type="button">Start 90-Second Rush</button>
+          </footer>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW TO PLAY SCREEN -->
+    <section id="screen-howto" class="screen" aria-label="How to Play" hidden>
+      <div class="panel-stage">
+        <div class="arcade-card arcade-card--wide">
+          <header class="card-header">
+            <p class="card-kicker">Field Guide</p>
+            <h2 class="card-title">How to Play</h2>
+          </header>
+
+          <div class="howto-grid">
+            <div class="howto-column">
+              <h3 class="section-label">Delivery Loop</h3>
+              <ol class="steps-list">
+                <li><strong>Check Houses:</strong> Look at the gift icon signboard above each gingerbread house to see what it requested.</li>
+                <li><strong>Visit the Toy Factory:</strong> Head to the central north plaza and stand near the matching Gift Pad.</li>
+                <li><strong>Collect 1 Gift:</strong> Press <strong>Space</strong> to pick up a present. You can carry only one at a time.</li>
+                <li><strong>Deliver Fast:</strong> Navigate the maze to the matching house's front door and press <strong>Space</strong> to deliver for <strong>+100 points</strong>.</li>
+                <li><strong>Avoid Mistakes:</strong> Delivering to the wrong house deducts <strong>25 points</strong> and keeps the gift in your hands.</li>
+              </ol>
+
+              <h3 class="section-label mt-md">The Five Gift Types</h3>
+              <ul class="gift-legend-list gift-legend-list--compact" id="howto-gift-list"></ul>
+            </div>
+
+            <div class="howto-column">
+              <h3 class="section-label">Controls</h3>
+              <div class="controls-table">
+                <div class="control-row">
+                  <span class="keycap">WASD / Arrows</span>
+                  <span class="control-desc">Move Santa &amp; Rudolph</span>
+                </div>
+                <div class="control-row">
+                  <span class="keycap">Space</span>
+                  <span class="control-desc">Collect or Deliver Gift</span>
+                </div>
+                <div class="control-row">
+                  <span class="keycap">Shift</span>
+                  <span class="control-desc">Activate Reindeer Dash (5s boost, 15s cooldown)</span>
+                </div>
+                <div class="control-row">
+                  <span class="keycap">M</span>
+                  <span class="control-desc">Toggle Village Minimap</span>
+                </div>
+                <div class="control-row">
+                  <span class="keycap">Escape</span>
+                  <span class="control-desc">Pause or Resume Game</span>
+                </div>
+              </div>
+
+              <div class="dash-callout">
+                <h3 class="section-label">Rudolph's Reindeer Dash</h3>
+                <p class="prose-sm">
+                  Press <strong>Shift</strong> to trigger a 5-second speed surge lit by Rudolph's glowing nose.
+                  Once the boost ends, Reindeer Dash enters a 15-second cooldown before it is ready again.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <footer class="card-footer">
+            <button id="btn-howto-back" class="btn btn--primary" type="button">Back to Menu</button>
+          </footer>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS SCREEN -->
+    <section id="screen-settings" class="screen" aria-label="Settings" hidden>
+      <div class="panel-stage">
+        <div class="arcade-card arcade-card--narrow">
+          <header class="card-header">
+            <p class="card-kicker">Audio Preferences</p>
+            <h2 class="card-title">Settings</h2>
+          </header>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-name">Christmas Music</span>
+                <span class="setting-hint">Festive background melody during menus and rush</span>
+              </div>
+              <button id="toggle-music" class="toggle-btn" type="button" role="switch" aria-checked="true">
+                <span class="toggle-state">On</span>
+              </button>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-name">Sound Effects</span>
+                <span class="setting-hint">Gift chimes, delivery fanfare, dash &amp; button audio</span>
+              </div>
+              <button id="toggle-sfx" class="toggle-btn" type="button" role="switch" aria-checked="true">
+                <span class="toggle-state">On</span>
+              </button>
+            </div>
+          </div>
+
+          <footer class="card-footer">
+            <button id="btn-settings-back" class="btn btn--primary" type="button">Done</button>
+          </footer>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY SCREEN -->
+    <section id="screen-game" class="screen screen--game" aria-label="Gameplay" hidden>
+      <header id="hud-bar" class="hud-bar">
+        <div class="hud-group">
+          <div class="hud-stat">
+            <span class="hud-label">Time</span>
+            <span id="hud-timer" class="hud-value hud-value--mono">01:30</span>
+          </div>
+          <div class="hud-divider" aria-hidden="true"></div>
+          <div class="hud-stat">
+            <span class="hud-label">Score</span>
+            <span id="hud-score" class="hud-value hud-value--mono text-gold">0</span>
+          </div>
+          <div class="hud-divider" aria-hidden="true"></div>
+          <div class="hud-stat">
+            <span class="hud-label">Delivered</span>
+            <span id="hud-deliveries" class="hud-value hud-value--mono text-green">0</span>
+          </div>
+        </div>
+
+        <div class="hud-gift-slot" aria-live="polite">
+          <canvas id="hud-gift-canvas" width="32" height="32" class="pixel-canvas"></canvas>
+          <div class="hud-gift-text">
+            <span class="hud-label">Carrying</span>
+            <span id="hud-gift-name" class="hud-gift-value">Empty — Visit Factory</span>
+          </div>
+        </div>
+
+        <div class="hud-dash-slot">
+          <div class="hud-dash-header">
+            <span class="hud-label">Reindeer Dash</span>
+            <span id="hud-dash-status" class="hud-dash-status">READY [Shift]</span>
+          </div>
+          <div class="hud-dash-track" aria-hidden="true">
+            <div id="hud-dash-fill" class="hud-dash-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-minimap-toggle" class="btn btn--hud" type="button" title="Toggle Minimap (M)">Map</button>
+          <button id="btn-help" class="btn btn--hud" type="button" title="Controls & Help">Help</button>
+          <button id="btn-pause" class="btn btn--hud btn--hud-pause" type="button" title="Pause (Esc)">Pause</button>
+        </div>
+      </header>
+
+      <main id="canvas-stage" class="canvas-stage">
+        <canvas id="game-canvas" width="960" height="576" class="game-canvas"></canvas>
+
+        <!-- Minimap -->
+        <aside id="minimap-wrap" class="minimap-wrap" aria-label="Village Minimap">
+          <div class="minimap-header">
+            <span>Village Map</span>
+            <span class="minimap-key">M</span>
+          </div>
+          <canvas id="minimap-canvas" width="200" height="152" class="minimap-canvas"></canvas>
+        </aside>
+
+        <!-- Context Interaction Prompt -->
+        <div id="context-prompt" class="context-prompt" hidden aria-live="polite"></div>
+
+        <!-- Feedback Toast -->
+        <div id="game-toast" class="game-toast" hidden aria-live="assertive"></div>
+
+        <!-- Responsive Touch Controls (visible on touch/narrow viewports) -->
+        <div id="touch-controls" class="touch-controls" aria-label="Touch Controls">
+          <div class="touch-dpad">
+            <button class="touch-btn touch-up" data-dir="up" type="button" aria-label="Move Up">&#9650;</button>
+            <button class="touch-btn touch-left" data-dir="left" type="button" aria-label="Move Left">&#9664;</button>
+            <button class="touch-btn touch-down" data-dir="down" type="button" aria-label="Move Down">&#9660;</button>
+            <button class="touch-btn touch-right" data-dir="right" type="button" aria-label="Move Right">&#9654;</button>
+          </div>
+          <div class="touch-actions">
+            <button id="touch-dash" class="touch-action-btn touch-action-btn--dash" type="button">Dash</button>
+            <button id="touch-interact" class="touch-action-btn touch-action-btn--interact" type="button">Gift</button>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- HELP MODAL -->
+    <div id="modal-help" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" hidden>
+      <div class="arcade-card arcade-card--narrow">
+        <header class="card-header">
+          <p class="card-kicker">Quick Reference</p>
+          <h2 id="help-modal-title" class="card-title">Controls &amp; Rules</h2>
+        </header>
+
+        <div class="controls-table">
+          <div class="control-row">
+            <span class="keycap">WASD / Arrows</span>
+            <span class="control-desc">Move Santa &amp; Rudolph</span>
+          </div>
+          <div class="control-row">
+            <span class="keycap">Space</span>
+            <span class="control-desc">Collect Gift at Factory / Deliver at House</span>
+          </div>
+          <div class="control-row">
+            <span class="keycap">Shift</span>
+            <span class="control-desc">Reindeer Dash (5s boost, 15s cooldown)</span>
+          </div>
+          <div class="control-row">
+            <span class="keycap">M</span>
+            <span class="control-desc">Show or Hide Minimap</span>
+          </div>
+          <div class="control-row">
+            <span class="keycap">Escape</span>
+            <span class="control-desc">Pause or Resume</span>
+          </div>
+        </div>
+
+        <p class="prose-sm mt-md">
+          Carry 1 gift at a time. Correct delivery awards <strong>+100 pts</strong>.
+          Wrong delivery deducts <strong>25 pts</strong> and keeps the gift with Santa.
+        </p>
+
+        <footer class="card-footer">
+          <button id="btn-help-close" class="btn btn--primary" type="button">Resume Rush</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="modal-pause" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-modal-title" hidden>
+      <div class="arcade-card arcade-card--narrow">
+        <header class="card-header">
+          <p class="card-kicker">Sleigh Parked</p>
+          <h2 id="pause-modal-title" class="card-title">Game Paused</h2>
+        </header>
+
+        <div class="pause-actions">
+          <button id="btn-resume" class="btn btn--primary" type="button">Resume</button>
+          <button id="btn-restart" class="btn btn--secondary" type="button">Restart</button>
+          <button id="btn-pause-settings" class="btn btn--secondary" type="button">Settings</button>
+          <button id="btn-pause-menu" class="btn btn--ghost" type="button">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- END SCREEN -->
+    <section id="screen-end" class="screen" aria-label="Game Results" hidden>
+      <div class="panel-stage">
+        <div class="arcade-card arcade-card--narrow">
+          <header class="card-header">
+            <p class="card-kicker">Time Is Up</p>
+            <h2 id="end-result-title" class="card-title">Christmas Eve Summary</h2>
+            <p id="end-result-desc" class="prose-sm"></p>
+          </header>
+
+          <div class="results-grid">
+            <div class="result-cell">
+              <span class="result-label">Final Score</span>
+              <span id="end-score" class="result-value text-gold">0</span>
+            </div>
+            <div class="result-cell">
+              <span class="result-label">Deliveries</span>
+              <span id="end-deliveries" class="result-value text-green">0</span>
+            </div>
+            <div class="result-cell">
+              <span class="result-label">Wrong Stops</span>
+              <span id="end-mistakes" class="result-value text-red">0</span>
+            </div>
+            <div class="result-cell">
+              <span class="result-label">Best Score</span>
+              <span id="end-best" class="result-value text-ice">0</span>
+            </div>
+          </div>
+
+          <footer class="card-footer">
+            <button id="btn-end-menu" class="btn btn--ghost" type="button">Main Menu</button>
+            <button id="btn-play-again" class="btn btn--primary btn--lg" type="button">Play Again</button>
+          </footer>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="game.js"></script>
 </body>
-
 </html>
