@@ -1,18 +1,217 @@
-        <div id="toast" class="toast"></div>
-      </div>
-      <div class="game-bottom">
-        <span>Move: <b>WASD / Arrows</b></span><span>Collect / Deliver: <b>Space</b></span><span>Dash: <b>Shift</b></span>
-        <button id="mapBtn" class="small-button">Map: M</button>
-      </div>
-    </section>
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <meta name="theme-color" content="#10243a">
+
+  <title>SLEIGH WHAT?! — The 90-Second Christmas Rush</title>
+
+  <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+  <main class="shell">
+
+    <header class="topbar">
+
+      <div class="brand"><span class="brand-mark">✦</span><span>SLEIGH WHAT?!</span></div>
+
+      <div class="top-tag">THE 90-SECOND CHRISTMAS RUSH</div>
+
+      <button class="icon-btn" id="soundQuick" aria-label="Toggle sound">♫</button>
+
+    </header>
+
  
-    <section id="overlay" class="overlay hidden">
-      <div class="dialog">
-        <button class="close-button" id="closeOverlay" aria-label="Close">×</button>
-        <div id="overlayContent"></div>
-      </div>
+
+    <section class="game-frame">
+
+      <canvas id="game" width="960" height="640" aria-label="Sleigh What Christmas maze game"></canvas>
+
+ 
+
+      <section class="screen active" id="menuScreen">
+
+        <div class="menu-art">
+
+          <div class="moon"></div><div class="menu-snow snow-a"></div><div class="menu-snow snow-b"></div>
+
+          <div class="menu-copy">
+
+            <p class="eyebrow">NORTH POLE DELIVERY DIVISION PRESENTS</p>
+
+            <h1>SLEIGH<br><em>WHAT?!</em></h1>
+
+            <p class="subtitle">THE 90-SECOND CHRISTMAS RUSH</p>
+
+            <p class="menu-desc">One sleigh. Five gifts. A whole village waiting.</p>
+
+            <div class="menu-actions">
+
+              <button class="primary" id="playBtn">LET'S RIDE <span>➜</span></button>
+
+              <button class="secondary" id="howBtn">HOW TO PLAY</button>
+
+              <button class="secondary" id="settingsBtn">SETTINGS</button>
+
+            </div>
+
+          </div>
+
+          <div class="menu-village" aria-hidden="true">
+
+            <div class="factory"><span>TOY CO.</span><i></i><b></b></div>
+
+            <div class="cabin cabin-one"><i></i></div><div class="cabin cabin-two"><i></i></div>
+
+            <div class="tree tree-one">✦</div><div class="tree tree-two">✦</div>
+
+            <div class="sled-art"><span class="santa-art">S</span><span class="deer-art">R</span><b>━━━━</b></div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+ 
+
+      <section class="screen panel-screen" id="howScreen">
+
+        <div class="panel">
+
+          <p class="eyebrow">FIELD MANUAL / 01</p><h2>HOW TO PLAY</h2>
+
+          <div class="instructions">
+
+            <div><strong>MOVE</strong><span>WASD or arrow keys</span></div>
+
+            <div><strong>COLLECT / DELIVER</strong><span>SPACE near the gift station or a house</span></div>
+
+            <div><strong>REINDEER DASH</strong><span>Hold SHIFT for a short speed burst</span></div>
+
+            <div><strong>MINI-MAP</strong><span>M toggles the map</span></div>
+
+            <div><strong>PAUSE</strong><span>ESC pauses the rush</span></div>
+
+          </div>
+
+          <p class="rule-note">Collect one gift at the station, then find the house requesting it. Correct delivery earns <b>+100</b>. Wrong house costs <b>−25</b> and keeps your gift.</p>
+
+          <div class="gift-legend" id="giftLegend"></div>
+
+          <button class="primary back-btn" data-back="menuScreen">GOT IT</button>
+
+        </div>
+
+      </section>
+
+ 
+
+      <section class="screen panel-screen" id="settingsScreen">
+
+        <div class="panel">
+
+          <p class="eyebrow">TUNE YOUR SLEIGH / 02</p><h2>SETTINGS</h2>
+
+          <label class="setting-row">Background music <input type="checkbox" id="musicToggle" checked></label>
+
+          <label class="setting-row">Sound effects <input type="checkbox" id="sfxToggle" checked></label>
+
+          <label class="setting-row">Falling snow <input type="checkbox" id="snowToggle" checked></label>
+
+          <p class="small-note">Audio begins after your first click, as required by browser sound permissions.</p>
+
+          <button class="primary back-btn" data-back="menuScreen">SAVE & RETURN</button>
+
+        </div>
+
+      </section>
+
+ 
+
+      <section class="screen panel-screen" id="briefScreen">
+
+        <div class="panel briefing">
+
+          <p class="eyebrow">CHRISTMAS EVE / 23:59</p><h2>THE VILLAGE NEEDS YOU.</h2>
+
+          <p>The toy factory has packed the presents, but the village roads are a snowy maze. Deliver as many matching gifts as you can before the clock strikes midnight.</p>
+
+          <div class="brief-stats"><span>⏱ <b>90 SECONDS</b></span><span>🎁 <b>5 DELIVERIES</b></span><span>⭐ <b>+100 EACH</b></span></div>
+
+          <button class="primary" id="startGameBtn">START THE RUSH</button>
+
+          <button class="text-btn" data-back="menuScreen">BACK TO MENU</button>
+
+        </div>
+
+      </section>
+
+ 
+
+      <section class="screen panel-screen" id="pauseScreen">
+
+        <div class="panel">
+
+          <p class="eyebrow">TIME OUT, SANTA</p><h2>PAUSED</h2>
+
+          <button class="primary" id="resumeBtn">RESUME</button>
+
+          <button class="secondary wide" id="restartBtn">RESTART RUSH</button>
+
+          <button class="text-btn" id="pauseMenuBtn">MAIN MENU</button>
+
+        </div>
+
+      </section>
+
+ 
+
+      <section class="screen panel-screen" id="endScreen">
+
+        <div class="panel">
+
+          <p class="eyebrow">DELIVERY REPORT / NORTH POLE</p><h2 id="endTitle">NICE WORK!</h2>
+
+          <p id="endMessage">The village is a little brighter tonight.</p>
+
+          <div class="result-grid">
+
+            <div><strong id="finalScore">0</strong><span>FINAL SCORE</span></div>
+
+            <div><strong id="correctCount">0</strong><span>CORRECT</span></div>
+
+            <div><strong id="wrongCount">0</strong><span>WRONG</span></div>
+
+            <div><strong id="timeLeft">0s</strong><span>TIME LEFT</span></div>
+
+          </div>
+
+          <button class="primary" id="replayBtn">PLAY AGAIN</button>
+
+          <button class="secondary wide" id="endMenuBtn">MAIN MENU</button>
+
+        </div>
+
+      </section>
+
     </section>
+
+    <footer><span>✦ NORTH POLE ARCADE</span><span>MADE FOR CHRISTMAS CHAOS</span><span>© SLEIGH WHAT?!</span></footer>
+
   </main>
+
   <script src="game.js"></script>
+
 </body>
+
 </html>

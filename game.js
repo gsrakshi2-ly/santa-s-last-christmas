@@ -1,619 +1,297 @@
 (() => {
 
-  "use strict";
+"use strict";
 
- 
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 
-  const $ = (id) => document.getElementById(id);
+const W=960,H=640,T=40,COLS=24,ROWS=16;
 
-  const menuScreen = $("menuScreen");
+const screens=[...document.querySelectorAll(".screen")];
 
-  const gameScreen = $("gameScreen");
+const giftTypes=[
 
-  const overlay = $("overlay");
+ {id:"candy",name:"Candy Cane",symbol:"C",color:"#ff5964"},
 
-  const overlayContent = $("overlayContent");
+ {id:"star",name:"Golden Star",symbol:"★",color:"#ffd166"},
 
-  const canvas = $("gameCanvas");
+ {id:"teddy",name:"Teddy Bear",symbol:"T",color:"#b9825c"},
 
-  const ctx = canvas.getContext("2d");
+ {id:"train",name:"Toy Train",symbol:"▰",color:"#72c9e7"},
 
- 
+ {id:"globe",name:"Snow Globe",symbol:"◉",color:"#a7e7dc"}
 
-  const TILE = 48, COLS = 20, ROWS = 13;
+];
 
-  const giftTypes = [
+document.getElementById("giftLegend").innerHTML=giftTypes.map(g=>`<span class="gift-chip">${g.symbol} ${g.name}</span>`).join("");
 
-    { id: "star", name: "Star", emoji: "⭐", color: "#f6c84d" },
+const tile=(x,y)=>y*COLS+x;
 
-    { id: "snowflake", name: "Snowflake", emoji: "❄️", color: "#75d7ee" },
+let map=[],houses=[],decor=[],snow=[],particles=[],popups=[],player,game={},keys={},screen="menu",last=0,acc=0,raf=0;
 
-    { id: "bell", name: "Bell", emoji: "🔔", color: "#e9b74d" },
+let musicOn=true,sfxOn=true,snowOn=true,audioCtx=null,musicTimer=null,musicStep=0;
 
-    { id: "candy", name: "Candy", emoji: "🍬", color: "#ef7d83" }
+const rand=(a,b)=>Math.random()*(b-a)+a;
 
-  ];
+function buildMap(){
 
-  const levels = [
+ map=Array.from({length:ROWS},()=>Array(COLS).fill(1));
 
-    { name: "Tiny Town", houses: 4, gifts: 4, trees: 22, seconds: 120 },
+ const carve=(x1,y1,x2,y2)=>{for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)map[y][x]=0;};
 
-    { name: "Snowy Streets", houses: 6, gifts: 6, trees: 28, seconds: 120 },
+ carve(1,1,5,4);carve(1,3,22,4);carve(19,1,22,7);carve(3,3,5,13);
 
-    { name: "Santa's Final Delivery", houses: 8, gifts: 8, trees: 34, seconds: 120 }
+ carve(3,11,20,13);carve(18,6,20,13);carve(8,6,20,8);carve(8,6,10,13);
 
-  ];
+ carve(11,9,16,11);carve(14,8,16,13);carve(1,7,5,9);carve(1,7,3,13);
 
- 
+ carve(1,13,22,14);carve(21,10,22,14);carve(6,2,8,4);carve(6,2,7,8);
 
-  let levelIndex = 0, score = 0, timeLeft = 120, heldGift = null;
+ carve(10,3,12,4);carve(12,3,13,8);carve(16,3,17,8);carve(5,8,8,9);
 
-  let houses = [], pickups = [], trees = [], walls = new Set();
+ [[4,4],[9,7],[12,10],[17,12],[2,8],[20,4],[7,12]].forEach(([x,y])=>map[y][x]=2);
 
-  let player = { x: 10, y: 6, dirX: 0, dirY: 1 };
+ [[2,2],[3,2],[4,2],[20,12],[21,12],[19,11],[16,10],[14,12],[10,12]].forEach(([x,y])=>map[y][x]=0);
 
-  let keys = {}, paused = false, ended = false, mapVisible = false;
+}
 
-  let lastTick = 0, moveClock = 0, dashUntil = 0, dashReadyAt = 0;
+function buildWorld(){
 
-  let animationId = null, toastTimer = null;
+ buildMap();
 
- 
+ player={x:2.5*T,y:2.5*T,w:23,h:23,speed:150,dir:"down",frame:0,carry:null,dash:0,dashCooldown:0};
 
-  function showToast(message) {
+ const spots=[[20,12,0],[19,10,1],[16,10,2],[14,12,3],[10,12,4]];
 
-    const toast = $("toast");
+ houses=spots.map(([x,y,type],i)=>({x:x*T+4,y:y*T+3,w:32,h:31,type,done:false,id:i}));
 
-    toast.textContent = message;
+ game={time:90,score:0,correct:0,wrong:0,started:false,showMap:true,warning:0,elapsed:0};
 
-    toast.classList.add("show");
+ decor=[];
 
-    clearTimeout(toastTimer);
+ for(let i=0;i<45;i++){let x=Math.floor(rand(1,COLS-1)),y=Math.floor(rand(1,ROWS-1));if(map[y][x]===1)decor.push({x:x*T+rand(5,34),y:y*T+rand(5,34),type:Math.random()<.5?"tree":"lamp"});}
 
-    toastTimer = setTimeout(() => toast.classList.remove("show"), 1500);
+ snow=Array.from({length:90},()=>({x:rand(0,W),y:rand(0,H),r:rand(1,3),v:rand(20,65)}));
 
-  }
+ particles=[];popups=[];
 
-  function showOverlay(title, body, buttons = []) {
+}
 
-    overlayContent.innerHTML = `<h2>${title}</h2>${body}<div class="dialog-actions">${buttons.map((b, i) => `<button data-action="${i}" class="${b.secondary ? "secondary" : ""}">${b.label}</button>`).join("")}</div>`;
+function show(id){screens.forEach(s=>s.classList.toggle("active",s.id===id));screen=id.replace("Screen","");}
 
-    overlay.classList.remove("hidden");
+function ensureAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();}
 
-    overlayContent.querySelectorAll("[data-action]").forEach((el) => {
+function tone(freq,dur=0.12,type="sine",vol=.035){if(!sfxOn)return;ensureAudio();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);}
 
-      el.addEventListener("click", () => buttons[Number(el.dataset.action)].action());
+function startMusic(){if(!musicOn||musicTimer)return;ensureAudio();const notes=[523,659,784,659,587,698,880,698,523,659,784,1046,880,784,659,587];musicTimer=setInterval(()=>{if(!musicOn||screen!=="game"){return;}tone(notes[musicStep++%notes.length],.22,"triangle",.014);},280);}
 
-    });
+function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
 
-  }
+function soundClick(){tone(420,.07,"square",.025);}
 
-  function closeOverlay() { overlay.classList.add("hidden"); }
+function startRush(){ensureAudio();buildWorld();show("gameScreen");screen="game";startMusic();last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
 
-  function goMenu() {
+function rectsOverlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
 
-    stopLoop();
+function blocked(x,y,w,h){const left=Math.floor(x/T),right=Math.floor((x+w-1)/T),top=Math.floor(y/T),bottom=Math.floor((y+h-1)/T);for(let ty=top;ty<=bottom;ty++)for(let tx=left;tx<=right;tx++){if(ty<0||tx<0||ty>=ROWS||tx>=COLS||map[ty][tx]!==0)return true;}return false;}
 
-    overlay.classList.add("hidden");
+function movePlayer(dt){
 
-    gameScreen.classList.add("hidden");
+ let dx=0,dy=0;if(keys.ArrowLeft||keys.a)dx--;if(keys.ArrowRight||keys.d)dx++;if(keys.ArrowUp||keys.w)dy--;if(keys.ArrowDown||keys.s)dy++;
 
-    menuScreen.classList.remove("hidden");
+ if(dx&&dy){dx*=.7071;dy*=.7071;}
 
-  }
+ if(dx||dy){player.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up");player.frame+=dt*10;}
 
-  function startGame(index = 0) {
+ const boosting=(keys.Shift||keys.ShiftLeft||keys.ShiftRight)&&player.dashCooldown<=0;
 
-    levelIndex = index;
+ if(boosting){player.dash=Math.min(1.1,player.dash+dt);player.dashCooldown=player.dash>.9?2.5:player.dashCooldown;}
 
-    score = 0;
+ else player.dash=Math.max(0,player.dash-dt*2);
 
-    beginLevel();
+ player.dashCooldown=Math.max(0,player.dashCooldown-dt);
 
-    menuScreen.classList.add("hidden");
+ const speed=player.speed*(boosting?1.65:1);
 
-    gameScreen.classList.remove("hidden");
+ let nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt;
 
-    closeOverlay();
+ if(!blocked(nx,player.y,player.w,player.h))player.x=nx;
 
-    stopLoop();
+ if(!blocked(player.x,ny,player.w,player.h))player.y=ny;
 
-    lastTick = performance.now();
+ player.x=Math.max(T,Math.min(W-T-player.w,player.x));player.y=Math.max(T,Math.min(H-T-player.h,player.y));
 
-    animationId = requestAnimationFrame(loop);
+}
 
-  }
+function near(a,b,range=48){return Math.hypot((a.x+a.w/2)-(b.x+b.w/2),(a.y+a.h/2)-(b.y+b.h/2))<range;}
 
-  function beginLevel() {
+function interact(){
 
-    const cfg = levels[levelIndex];
+ const station={x:1*T+3,y:11*T+3,w:65,h:65};
 
-    timeLeft = cfg.seconds;
+ if(near(player,station,72)){
 
-    heldGift = null;
+   if(player.carry){pop("Hands full! Deliver your gift first.",player.x,player.y,"gold");tone(180,.12);}
 
-    paused = false;
+   else {const available=houses.filter(h=>!h.done);if(!available.length){pop("All gifts delivered!",player.x,player.y,"gold");return;}
 
-    ended = false;
+     const target=available[0];player.carry=giftTypes[target.type];burst(player.x+10,player.y+10,"#ffe08a");pop("Collected: "+player.carry.name,player.x,player.y,"good");tone(700,.1,"triangle");tone(930,.12,"triangle");}
 
-    mapVisible = false;
+   return;
 
-    player = { x: 10, y: 6, dirX: 0, dirY: 1 };
+ }
 
-    houses = [];
+ const h=houses.find(h=>near(player,h,65)&&!h.done);
 
-    pickups = [];
+ if(h){
 
-    trees = [];
+   if(!player.carry){pop("Collect a gift at the station!",player.x,player.y,"bad");tone(170,.14);return;}
 
-    walls = new Set();
+   if(player.carry.id===giftTypes[h.type].id){h.done=true;game.score+=100;game.correct++;player.carry=null;burst(h.x+16,h.y+12,"#ffe17a");pop("+100 PERFECT DELIVERY!",h.x,h.y,"good");tone(660,.12,"triangle");setTimeout(()=>tone(880,.18,"triangle"),90);}
 
- 
+   else{game.score=Math.max(0,game.score-25);game.wrong++;pop("WRONG HOUSE! −25",h.x,h.y,"bad");tone(140,.22,"sawtooth");}
 
-    // Keep a clear central plaza and the paths leading out from it.
+ }
 
-    const reserved = new Set();
+}
 
-    for (let y = 5; y <= 7; y++) for (let x = 8; x <= 11; x++) reserved.add(key(x, y));
+function burst(x,y,color){for(let i=0;i<18;i++)particles.push({x,y,vx:rand(-90,90),vy:rand(-120,45),life:rand(.45,.9),max:.9,color});}
 
-    const houseSpots = [[2,2],[17,2],[2,10],[17,10],[6,1],[13,1],[6,11],[13,11]];
+function pop(text,x,y,type){popups.push({text,x,y,life:1.2,type});}
 
-    houseSpots.slice(0, cfg.houses).forEach((spot, i) => {
+function update(dt){
 
-      const type = giftTypes[i % giftTypes.length];
+ game.elapsed+=dt;game.time=Math.max(0,game.time-dt);movePlayer(dt);
 
-      houses.push({ x: spot[0], y: spot[1], type, delivered: false });
+ if(game.time<=10&&game.warning===0){game.warning=1;tone(880,.18,"square");}
 
-      reserved.add(key(spot[0], spot[1]));
+ particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=110*dt;p.life-=dt;});particles=particles.filter(p=>p.life>0);
 
-      reserved.add(key(spot[0], spot[1] + 1));
+ popups.forEach(p=>{p.y-=24*dt;p.life-=dt;});popups=popups.filter(p=>p.life>0);
 
-    });
+ if(snowOn)snow.forEach(s=>{s.y+=s.v*dt;if(s.y>H){s.y=-5;s.x=rand(0,W);}});
 
-    const giftSpots = [[9,5],[10,5],[9,7],[10,7],[7,6],[12,6],[8,4],[11,8]];
+ if(game.time<=0)endGame();
 
-    giftSpots.slice(0, cfg.gifts).forEach((spot, i) => {
+}
 
-      pickups.push({ x: spot[0], y: spot[1], type: giftTypes[i % giftTypes.length], collected: false });
+function draw(){
 
-      reserved.add(key(spot[0], spot[1]));
+ ctx.clearRect(0,0,W,H);
 
-    });
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#16364d");sky.addColorStop(1,"#244e5c");ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
 
-    let attempts = 0;
 
-    while (trees.length < cfg.trees && attempts < 1200) {
+ for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
 
-      attempts++;
+   const v=map[y][x],px=x*T,py=y*T;
 
-      const x = 1 + Math.floor(Math.random() * (COLS - 2));
+   if(v===1){ctx.fillStyle="#e9f5ec";ctx.fillRect(px,py,T,T);ctx.fillStyle="#b9d9dc";ctx.fillRect(px,py+34,T,6);ctx.fillStyle="#d2e8e8";ctx.fillRect(px+3,py+3,T-6,T-6);}
 
-      const y = 1 + Math.floor(Math.random() * (ROWS - 2));
+   else{ctx.fillStyle=((x+y)%2)?"#b8d9d7":"#c5e2dd";ctx.fillRect(px,py,T,T);ctx.fillStyle="#d8efea";ctx.fillRect(px+2,py+2,T-4,T-4);ctx.strokeStyle="#b0d0cf";ctx.lineWidth=1;ctx.strokeRect(px+.5,py+.5,T-1,T-1);}
 
-      const k = key(x, y);
+   if(v===2){ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(px+20,py+21,13,0,Math.PI*2);ctx.fill();ctx.fillStyle="#d7e8e8";ctx.beginPath();ctx.arc(px+12,py+25,8,0,Math.PI*2);ctx.fill();ctx.fillStyle="#9bb9bd";ctx.fillRect(px+8,py+30,24,4);}
 
-      if (reserved.has(k) || trees.some(t => t.x === x && t.y === y)) continue;
+ }
 
-      // Leave a cross-shaped path from the plaza to the village.
 
-      if ((x >= 8 && x <= 11) || (y >= 5 && y <= 7)) continue;
+ drawFactory(19*T,1*T);decor.forEach(d=>{if(d.type==="tree")drawTree(d.x,d.y);else drawLamp(d.x,d.y);});
 
-      trees.push({ x, y });
+ drawStation();
 
-    }
+ houses.forEach(drawHouse);
 
-    updateHUD();
+ drawPlayer();
 
-    draw();
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);});ctx.globalAlpha=1;
 
-  }
+ popups.forEach(p=>{ctx.globalAlpha=Math.min(1,p.life);ctx.font="bold 16px Nunito";ctx.textAlign="center";ctx.fillStyle=p.type==="good"?"#236b4c":p.type==="bad"?"#a8323e":"#78551b";ctx.fillText(p.text,p.x,p.y);});ctx.globalAlpha=1;
 
-  function key(x, y) { return `${x},${y}`; }
+ if(snowOn){ctx.fillStyle="#fff";snow.forEach(s=>{ctx.globalAlpha=.7;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;}
 
-  function blocked(x, y) {
+ drawHud();
 
-    if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return true;
+}
 
-    return trees.some(t => t.x === x && t.y === y);
+function drawFactory(x,y){ctx.fillStyle="#9b4b4b";ctx.fillRect(x,y+30,150,95);ctx.fillStyle="#eaf5ec";ctx.fillRect(x-8,y+22,166,15);ctx.fillStyle="#477d79";ctx.beginPath();ctx.moveTo(x-10,y+25);ctx.lineTo(x+75,y-18);ctx.lineTo(x+160,y+25);ctx.fill();ctx.fillStyle="#f3d28a";ctx.font="bold 13px Nunito";ctx.fillText("TOY FACTORY",x+28,y+53);ctx.fillStyle="#543b49";ctx.fillRect(x+18,y+72,29,53);ctx.fillRect(x+105,y+72,29,53);ctx.fillStyle="#f5d48c";ctx.fillRect(x+20,y+74,25,3);}
 
-  }
+function drawTree(x,y){ctx.fillStyle="#81503f";ctx.fillRect(x-4,y+12,8,13);ctx.fillStyle="#277a65";for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(x,y-18+i*11);ctx.lineTo(x-15+i*2,y+8+i*7);ctx.lineTo(x+15-i*2,y+8+i*7);ctx.fill();}ctx.fillStyle="#ffd166";ctx.fillRect(x-2,y-17,4,4);}
 
-  function updateHUD() {
+function drawLamp(x,y){ctx.fillStyle="#5a6770";ctx.fillRect(x-2,y-12,4,30);ctx.fillStyle="#ffd166";ctx.fillRect(x-7,y-18,14,9);ctx.fillStyle="#fff3b0";ctx.fillRect(x-4,y-16,8,5);}
 
-    $("levelName").textContent = levels[levelIndex].name;
+function drawStation(){const x=1*T+2,y=11*T+2;ctx.fillStyle="#8d4d43";ctx.fillRect(x,y+17,64,48);ctx.fillStyle="#f7f0df";ctx.fillRect(x-4,y+12,72,9);ctx.fillStyle="#c94f58";ctx.beginPath();ctx.moveTo(x-6,y+15);ctx.lineTo(x+32,y-9);ctx.lineTo(x+70,y+15);ctx.fill();ctx.fillStyle="#ffd166";ctx.font="bold 10px Nunito";ctx.fillText("GIFT HUB",x+7,y+35);ctx.fillStyle="#5c3f49";ctx.fillRect(x+25,y+42,15,23);ctx.fillStyle="#ff5964";ctx.fillRect(x+7,y+45,12,12);ctx.fillStyle="#fff";ctx.fillRect(x+12,y+45,3,12);ctx.fillRect(x+7,y+49,12,3);}
 
-    $("score").textContent = score;
+function drawHouse(h){const x=h.x,y=h.y;ctx.fillStyle=h.done?"#7eae9a":"#b86b58";ctx.fillRect(x,y+13,h.w,h.h-13);ctx.fillStyle="#f4f3df";ctx.fillRect(x-4,y+10,h.w+8,6);ctx.fillStyle=h.done?"#4c8a77":"#8b4b51";ctx.beginPath();ctx.moveTo(x-5,y+13);ctx.lineTo(x+h.w/2,y-8);ctx.lineTo(x+h.w+5,y+13);ctx.fill();ctx.fillStyle="#533d49";ctx.fillRect(x+12,y+24,9,20);ctx.fillStyle="#f6d68d";ctx.fillRect(x+3,y+20,8,8);ctx.fillRect(x+23,y+20,8,8);ctx.fillStyle="#fff";ctx.font="bold 13px Nunito";ctx.textAlign="center";ctx.fillText(h.done?"✓":giftTypes[h.type].symbol,x+h.w/2,y-12);ctx.textAlign="left";if(!h.done){ctx.fillStyle="#18384a";ctx.font="bold 10px Nunito";ctx.fillText(giftTypes[h.type].name.split(" ")[0],x-3,y+h.h+13);}}
 
-    $("heldGift").textContent = heldGift ? `${heldGift.emoji} ${heldGift.name}` : "None";
+function drawPlayer(){const x=player.x,y=player.y;const bob=Math.sin(player.frame*1.3)*1.5;ctx.save();ctx.translate(x+player.w/2,y+player.h/2+bob);
 
-    const mins = Math.floor(timeLeft / 60).toString().padStart(2, "0");
+ if(player.dash>0){ctx.globalAlpha=.25;ctx.fillStyle="#ffe38b";ctx.beginPath();ctx.ellipse(-12,5,28,10,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
 
-    const secs = Math.ceil(timeLeft % 60).toString().padStart(2, "0");
 
-    $("timer").textContent = `${mins}:${secs}`;
+ ctx.strokeStyle="#9d4f3e";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-19,11);ctx.quadraticCurveTo(0,18,19,11);ctx.stroke();
 
-    $("timer").classList.toggle("urgent", timeLeft <= 20);
+ // Rudolph
 
-  }
+ ctx.fillStyle="#946343";ctx.fillRect(7,-5,15,11);ctx.fillRect(17,-9,7,8);ctx.fillStyle="#d94148";ctx.fillRect(22,-7,5,5);ctx.strokeStyle="#e6d5a6";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(19,-10);ctx.lineTo(16,-17);ctx.lineTo(13,-19);ctx.moveTo(20,-10);ctx.lineTo(24,-17);ctx.lineTo(28,-18);ctx.stroke();
 
-  function move(dx, dy) {
 
-    if (paused || ended) return;
+ ctx.fillStyle="#c83e4e";ctx.fillRect(-13,-6,19,17);ctx.fillStyle="#f5e8d4";ctx.fillRect(-13,5,19,4);ctx.fillStyle="#fff";ctx.fillRect(-10,-15,14,9);ctx.fillStyle="#e8c5a4";ctx.fillRect(-8,-21,12,10);ctx.fillStyle="#c83e4e";ctx.fillRect(-10,-25,15,6);ctx.fillRect(1,-29,7,7);ctx.fillStyle="#fff";ctx.fillRect(-11,-19,15,3);ctx.fillRect(-5,-12,8,5);ctx.fillStyle="#f8d87c";ctx.fillRect(-5,-2,4,4);
 
-    player.dirX = dx; player.dirY = dy;
+ ctx.restore();}
 
-    const nx = player.x + dx, ny = player.y + dy;
+function drawHud(){ctx.fillStyle="#0c2539e8";ctx.fillRect(0,0,W,42);ctx.fillStyle="#fff";ctx.font="bold 18px Nunito";ctx.fillText("SLEIGH WHAT?!",18,27);ctx.fillStyle=game.time<=10?"#ff7379":"#ffd166";ctx.font="bold 22px Nunito";ctx.fillText("00:"+String(Math.ceil(game.time)).padStart(2,"0"),270,29);ctx.fillStyle="#fff";ctx.font="bold 16px Nunito";ctx.fillText("SCORE  "+game.score,390,27);ctx.fillText("DELIVERIES  "+game.correct+"/5",540,27);ctx.font="12px Nunito";ctx.fillText("GIFT: "+(player.carry?player.carry.name:"EMPTY"),700,26);
 
-    if (!blocked(nx, ny)) { player.x = nx; player.y = ny; }
+ // station prompt
 
-  }
+ ctx.font="bold 12px Nunito";ctx.fillStyle="#143449";ctx.fillText("SPACE: COLLECT / DELIVER",18,61);
 
-  function interact() {
+ if(game.showMap){const mw=156,mh=104,mx=W-mw-16,my=H-mh-16;ctx.fillStyle="#0b2039e8";ctx.fillRect(mx-5,my-5,mw+10,mh+10);for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){ctx.fillStyle=map[y][x]===1?"#f0f5e8":map[y][x]===2?"#93b7b8":"#477b80";ctx.fillRect(mx+x*mw/COLS,my+y*mh/ROWS,mw/COLS+.4,mh/ROWS+.4);}ctx.fillStyle="#ffcc63";ctx.fillRect(mx+1.5*mw/COLS,my+11.5*mh/ROWS,5,5);houses.forEach(h=>{ctx.fillStyle=h.done?"#76d2a9":"#ff6970";ctx.fillRect(mx+(h.x/T+.4)*mw/COLS,my+(h.y/T+.4)*mh/ROWS,5,5);});ctx.fillStyle="#fff";ctx.fillRect(mx+(player.x/T)*mw/COLS,my+(player.y/T)*mh/ROWS,4,4);}
 
-    if (paused || ended) return;
+}
 
-    const pickup = pickups.find(p => !p.collected && p.x === player.x && p.y === player.y);
+function loop(now){if(screen!=="game")return;const dt=Math.min(.04,(now-last)/1000||0);last=now;update(dt);draw();if(screen==="game")raf=requestAnimationFrame(loop);}
 
-    if (pickup) {
+function endGame(){if(screen!=="game")return;stopMusic();show("endScreen");screen="end";document.getElementById("endTitle").textContent=game.correct===5?"SLEIGH-BELL SUCCESS!":game.correct>=3?"NICE WORK, SANTA!":"NORTH POLE NEEDS A REMATCH";document.getElementById("endMessage").textContent=game.correct===5?"Every present found its home. Legendary delivery work!":"You made the village brighter. The remaining gifts can wait for the next run.";document.getElementById("finalScore").textContent=game.score;document.getElementById("correctCount").textContent=game.correct;document.getElementById("wrongCount").textContent=game.wrong;document.getElementById("timeLeft").textContent="0s";}
 
-      if (heldGift) { showToast("Deliver your current gift first!"); return; }
+function pause(){if(screen!=="game")return;show("pauseScreen");screen="pause";stopMusic();cancelAnimationFrame(raf);}
 
-      pickup.collected = true;
+function resume(){show("gameScreen");screen="game";last=performance.now();startMusic();raf=requestAnimationFrame(loop);}
 
-      heldGift = pickup.type;
+function goMenu(){stopMusic();show("menuScreen");screen="menu";cancelAnimationFrame(raf);}
 
-      showToast(`${pickup.type.emoji} ${pickup.type.name} collected!`);
+document.getElementById("playBtn").onclick=()=>{soundClick();ensureAudio();show("briefScreen");screen="brief";};
 
-      updateHUD(); draw(); return;
+document.getElementById("howBtn").onclick=()=>{soundClick();show("howScreen");screen="how";};
 
-    }
+document.getElementById("settingsBtn").onclick=()=>{soundClick();show("settingsScreen");screen="settings";};
 
-    const house = houses.find(h => h.x === player.x && h.y === player.y);
+document.getElementById("startGameBtn").onclick=startRush;
 
-    if (house) {
+document.getElementById("resumeBtn").onclick=resume;
 
-      if (house.delivered) { showToast("This house has its gift!"); return; }
+document.getElementById("restartBtn").onclick=startRush;
 
-      if (!heldGift) { showToast("Collect a gift from the plaza first."); return; }
+document.getElementById("pauseMenuBtn").onclick=goMenu;
 
-      if (heldGift.id === house.type.id) {
+document.getElementById("replayBtn").onclick=startRush;
 
-        house.delivered = true; heldGift = null; score += 100;
+document.getElementById("endMenuBtn").onclick=goMenu;
 
-        showToast("Perfect delivery! +100 points");
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{soundClick();show(b.dataset.back);screen=b.dataset.back.replace("Screen","");});
 
-        updateHUD(); draw();
+document.getElementById("musicToggle").onchange=e=>{musicOn=e.target.checked;if(musicOn&&screen==="game")startMusic();else stopMusic();};
 
-        if (houses.every(h => h.delivered)) winLevel();
+document.getElementById("sfxToggle").onchange=e=>{sfxOn=e.target.checked;};
 
-      } else {
+document.getElementById("snowToggle").onchange=e=>{snowOn=e.target.checked;};
 
-        score = Math.max(0, score - 25);
+document.getElementById("soundQuick").onclick=()=>{musicOn=!musicOn;document.getElementById("musicToggle").checked=musicOn;if(musicOn&&screen==="game")startMusic();else stopMusic();document.getElementById("soundQuick").textContent=musicOn?"♫":"♪";};
 
-        showToast("Wrong gift! -25 points. Keep trying.");
+window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys[e.key]=true;keys[e.key.toLowerCase()]=true;if(e.key==="Escape"){if(screen==="game")pause();else if(screen==="pause")resume();}if(e.key.toLowerCase()==="m"&&screen==="game")game.showMap=!game.showMap;if(e.code==="Space"&&screen==="game"&&!e.repeat)interact();});
 
-        updateHUD();
+window.addEventListener("keyup",e=>{keys[e.key]=false;keys[e.key.toLowerCase()]=false;});
 
-      }
+window.addEventListener("blur",()=>{keys={};if(screen==="game")pause();});
 
-      return;
-
-    }
-
-    showToast("Nothing to collect or deliver here.");
-
-  }
-
-  function winLevel() {
-
-    ended = true;
-
-    if (levelIndex < levels.length - 1) {
-
-      showOverlay("Wonderful work! 🎄", `<p>Every house in <b>${levels[levelIndex].name}</b> has received its present.</p><p>Your score: <b>${score}</b></p>`, [
-
-        { label: "Next Level →", action: () => startGame(levelIndex + 1) },
-
-        { label: "Main Menu", secondary: true, action: goMenu }
-
-      ]);
-
-    } else {
-
-      showOverlay("Christmas is saved! 🎅", `<p>All three villages are delivered. Santa can head home!</p><p>Final score: <b>${score}</b></p>`, [
-
-        { label: "Play Again", action: () => startGame(0) },
-
-        { label: "Main Menu", secondary: true, action: goMenu }
-
-      ]);
-
-    }
-
-  }
-
-  function loseGame() {
-
-    ended = true;
-
-    showOverlay("Time's up! ⏰", `<p>Santa's delivery time has run out.</p><p>Score: <b>${score}</b></p>`, [
-
-      { label: "Try Again", action: () => startGame(levelIndex) },
-
-      { label: "Main Menu", secondary: true, action: goMenu }
-
-    ]);
-
-  }
-
-  function togglePause() {
-
-    if (ended) return;
-
-    paused = !paused;
-
-    if (paused) {
-
-      showOverlay("Game Paused", "<p>Take a little break. Your timer is paused.</p>", [
-
-        { label: "Resume", action: () => { paused = false; closeOverlay(); lastTick = performance.now(); } },
-
-        { label: "Main Menu", secondary: true, action: goMenu }
-
-      ]);
-
-    } else closeOverlay();
-
-  }
-
-  function loop(now) {
-
-    if (!gameScreen.classList.contains("hidden")) {
-
-      const dt = Math.min((now - lastTick) / 1000, 0.05);
-
-      lastTick = now;
-
-      if (!paused && !ended) {
-
-        timeLeft -= dt;
-
-        if (timeLeft <= 0) { timeLeft = 0; updateHUD(); draw(); loseGame(); return; }
-
-        moveClock += dt;
-
-        const dash = now < dashUntil;
-
-        const interval = dash ? 0.075 : 0.16;
-
-        if (moveClock >= interval) {
-
-          moveClock = 0;
-
-          if (keys.ArrowUp || keys.w) move(0, -1);
-
-          else if (keys.ArrowDown || keys.s) move(0, 1);
-
-          else if (keys.ArrowLeft || keys.a) move(-1, 0);
-
-          else if (keys.ArrowRight || keys.d) move(1, 0);
-
-        }
-
-        updateHUD();
-
-      }
-
-      draw();
-
-      animationId = requestAnimationFrame(loop);
-
-    }
-
-  }
-
-  function stopLoop() {
-
-    if (animationId) cancelAnimationFrame(animationId);
-
-    animationId = null;
-
-  }
-
- 
-
-  function draw() {
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Snowy ground and subtle tile seams.
-
-    ctx.fillStyle = "#dceff0"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-
-      ctx.fillStyle = (x + y) % 2 ? "#e4f2ed" : "#dceee8";
-
-      ctx.fillRect(x*TILE, y*TILE, TILE, TILE);
-
-      ctx.strokeStyle = "#c5e0dc"; ctx.lineWidth = 1;
-
-      ctx.strokeRect(x*TILE, y*TILE, TILE, TILE);
-
-    }
-
-    // Winding icy lanes, with a central plaza.
-
-    ctx.fillStyle = "#a8dce6";
-
-    ctx.fillRect(8*TILE, 0, 4*TILE, canvas.height);
-
-    ctx.fillRect(0, 5*TILE, canvas.width, 3*TILE);
-
-    ctx.fillStyle = "#c8edf0";
-
-    ctx.fillRect(8*TILE+5, 0, 4*TILE-10, canvas.height);
-
-    ctx.fillRect(0, 5*TILE+5, canvas.width, 3*TILE-10);
-
-    ctx.fillStyle = "#f7f4e6"; ctx.fillRect(8*TILE, 5*TILE, 4*TILE, 3*TILE);
-
-    // Trees
-
-    trees.forEach(t => {
-
-      const cx = t.x*TILE + TILE/2, cy = t.y*TILE + TILE/2;
-
-      ctx.fillStyle = "#805637"; ctx.fillRect(cx-4, cy+8, 8, 13);
-
-      ctx.fillStyle = "#24654d";
-
-      ctx.beginPath(); ctx.moveTo(cx,cy-20);ctx.lineTo(cx-18,cy+10);ctx.lineTo(cx+18,cy+10);ctx.closePath();ctx.fill();
-
-      ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx-20,cy+18);ctx.lineTo(cx+20,cy+18);ctx.closePath();ctx.fill();
-
-      ctx.fillStyle = "#f7ffff";ctx.beginPath();ctx.arc(cx,cy-12,5,0,Math.PI*2);ctx.fill();
-
-    });
-
-    // Houses
-
-    houses.forEach(h => {
-
-      const x = h.x*TILE, y = h.y*TILE;
-
-      ctx.fillStyle = h.delivered ? "#9cc9aa" : "#e7c99a";
-
-      ctx.fillRect(x+6,y+15,36,28);
-
-      ctx.fillStyle = h.delivered ? "#4f876b" : "#a94f48";
-
-      ctx.beginPath();ctx.moveTo(x+2,y+18);ctx.lineTo(x+24,y-1);ctx.lineTo(x+46,y+18);ctx.closePath();ctx.fill();
-
-      ctx.fillStyle = "#fff";ctx.fillRect(x+3,y+15,42,4);
-
-      ctx.fillStyle = "#70442f";ctx.fillRect(x+20,y+27,9,16);
-
-      ctx.font = "16px Arial";ctx.textAlign="center";ctx.fillText(h.delivered ? "✓" : h.type.emoji,x+24,y+12);
-
-    });
-
-    // Gifts in the plaza
-
-    pickups.forEach(p => {
-
-      if (p.collected) return;
-
-      const cx = p.x*TILE+24, cy = p.y*TILE+24;
-
-      ctx.fillStyle = "#fff";ctx.beginPath();ctx.arc(cx,cy,17,0,Math.PI*2);ctx.fill();
-
-      ctx.font = "23px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(p.type.emoji,cx,cy+1);
-
-    });
-
-    // Santa sleigh marker
-
-    const px = player.x*TILE+24, py = player.y*TILE+24;
-
-    ctx.fillStyle = "#174b43";ctx.beginPath();ctx.ellipse(px,py+10,19,8,0,0,Math.PI*2);ctx.fill();
-
-    ctx.font = "30px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎅",px,py-5);
-
-    if (heldGift) { ctx.font="16px Arial";ctx.fillText(heldGift.emoji,px+18,py-20); }
-
-    // Optional minimap
-
-    if (mapVisible) {
-
-      ctx.fillStyle = "#123b36eF";ctx.fillRect(700,12,245,160);
-
-      ctx.fillStyle="#fff";ctx.font="bold 12px Arial";ctx.textAlign="left";ctx.fillText("VILLAGE MAP",714,31);
-
-      houses.forEach(h=>{ctx.fillStyle=h.delivered?"#81d39b":"#f5cf80";ctx.fillRect(714+h.x*10,42+h.y*8,8,7);});
-
-      ctx.fillStyle="#fff";ctx.fillRect(714+player.x*10,42+player.y*8,7,7);
-
-    }
-
-    ctx.textBaseline="alphabetic";
-
-  }
-
- 
-
-  $("playBtn").addEventListener("click", () => startGame(0));
-
-  $("levelsBtn").addEventListener("click", () => {
-
-    showOverlay("Choose your level", `<p>Choose a village to deliver gifts in.</p><div class="level-choice">${levels.map((l,i)=>`<button data-level="${i}">${i+1}. ${l.name} — ${l.houses} houses</button>`).join("")}</div>`, []);
-
-    overlayContent.querySelectorAll("[data-level]").forEach(btn => btn.addEventListener("click", () => startGame(Number(btn.dataset.level))));
-
-  });
-
-  $("howBtn").addEventListener("click", () => showOverlay("How to Play ❄️", `
-
-    <ul>
-
-      <li>Move Santa with <b>WASD</b> or the <b>arrow keys</b>.</li>
-
-      <li>Stand on a gift and press <b>Space</b> to collect it.</li>
-
-      <li>Take it to the house showing the matching symbol and press <b>Space</b>.</li>
-
-      <li>You can carry only <b>one gift</b> at a time.</li>
-
-      <li>A correct delivery earns <b>100 points</b>. A wrong delivery costs <b>25 points</b>.</li>
-
-      <li>Press <b>Shift</b> to dash for 5 seconds. It has a 15-second cooldown.</li>
-
-      <li>Press <b>M</b> to show the map and <b>Esc</b> to pause.</li>
-
-    </ul>`, [{label:"Let's Play!",action:()=>startGame(0)}]));
-
-  $("pauseBtn").addEventListener("click", togglePause);
-
-  $("closeOverlay").addEventListener("click", closeOverlay);
-
-  $("mapBtn").addEventListener("click", () => { mapVisible = !mapVisible; draw(); });
-
-  document.addEventListener("keydown", (e) => {
-
-    const keyName = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-
-    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
-
-    if (e.key === "Escape" && !gameScreen.classList.contains("hidden")) { togglePause(); return; }
-
-    if ((keyName === " " || e.code === "Space") && !gameScreen.classList.contains("hidden")) { interact(); return; }
-
-    if (keyName === "m" && !gameScreen.classList.contains("hidden")) { mapVisible = !mapVisible; draw(); return; }
-
-    if (e.key === "Shift" && !paused && !ended && !gameScreen.classList.contains("hidden")) {
-
-      const now = performance.now();
-
-      if (now >= dashReadyAt) { dashUntil = now + 5000; dashReadyAt = now + 15000; showToast("Dash activated!"); }
-
-      else showToast("Dash is recharging.");
-
-      return;
-
-    }
-
-    keys[keyName] = true;
-
-  });
-
-  document.addEventListener("keyup", (e) => {
-
-    const keyName = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-
-    keys[keyName] = false;
-
-  });
-
-  window.addEventListener("blur", () => { keys = {}; });
+buildWorld();draw();
 
 })();
