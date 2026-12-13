@@ -1784,13 +1784,12 @@
     const spd = state.dashActiveLeft > 0 ? DASH_SPEED : BASE_SPEED;
     moveSanta(ix * spd, iy * spd, dt);
 
-    // 4. House celebration timers & chimney smoke
     state.houses.forEach((h) => {
       if (h.celebrateTimer > 0) h.celebrateTimer = Math.max(0, h.celebrateTimer - dt);
     });
 
     if (Math.random() < 0.14) {
-      // Chimney smoke from factory & random houses
+     
       const src = Math.random() < 0.35
         ? { x: (FACTORY_DEF.col + 0.32) * TILE_SIZE, y: FACTORY_DEF.row * TILE_SIZE + 2 }
         : (() => {
@@ -1816,7 +1815,7 @@
       if (p.life <= 0) state.smokePuffs.splice(i, 1);
     }
 
-    // 5. Particles & Floating Text
+    
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const p = state.particles[i];
       p.x += p.vx * dt;
@@ -1832,7 +1831,6 @@
       if (ft.life <= 0) state.floatingTexts.splice(i, 1);
     }
 
-    // 6. Toast timer
     if (state.toastTimer > 0) {
       state.toastTimer -= dt;
       if (state.toastTimer <= 0) {
@@ -1858,15 +1856,11 @@
     }
   }
 
-  /* ------------------------------------------------------------------------
-     10. WORLD & MINIMAP & START-SCREEN BACKDROP RENDERERS
-     ------------------------------------------------------------------------ */
 
   function renderGameWorld(nowMs) {
     const ctx = dom.gameCanvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
-    // Camera clamped smoothly to map bounds
     const camX = Math.max(0, Math.min(WORLD_W - VIEW_W, Math.round(state.santa.x - VIEW_W / 2)));
     const camY = Math.max(0, Math.min(WORLD_H - VIEW_H, Math.round(state.santa.y - VIEW_H / 2)));
 
@@ -1876,7 +1870,6 @@
     ctx.save();
     ctx.translate(-camX, -camY);
 
-    // 1. Draw Base Map Tiles
     const startCol = Math.max(0, Math.floor(camX / TILE_SIZE));
     const endCol = Math.min(MAP_COLS - 1, Math.ceil((camX + VIEW_W) / TILE_SIZE));
     const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
@@ -1900,7 +1893,7 @@
           ctx.drawImage(SPRITES.tiles.tree, tx, ty);
         } else if (ch === 'W') {
           ctx.drawImage(SPRITES.tiles.wall, tx, ty);
-          // Animated twinkling Christmas lights on snow walls
+          
           const blink = Math.floor(nowMs / 450 + c + r) % 3;
           const colors = ['#ef4444', '#facc15', '#38bdf8'];
           ctx.fillStyle = colors[blink];
@@ -1920,12 +1913,12 @@
       }
     }
 
-    // 2. Draw Toy Factory & Gift Station Pads
+   
     const fx = FACTORY_DEF.col * TILE_SIZE;
     const fy = FACTORY_DEF.row * TILE_SIZE;
     ctx.drawImage(SPRITES.factory, fx, fy);
 
-    // Toy Factory banner plaque
+    
     ctx.fillStyle = 'rgba(9, 18, 36, 0.88)';
     ctx.fillRect(fx + 14, fy - 22, 116, 18);
     ctx.strokeStyle = '#facc15';
@@ -1936,35 +1929,31 @@
     ctx.textAlign = 'center';
     ctx.fillText('TOY FACTORY', fx + 72, fy - 9);
 
-    // 5 Gift Pads in front of Toy Factory
     GIFT_STATIONS.forEach((st) => {
       const g = GIFT_BY_ID[st.giftId];
       const bob = Math.round(Math.sin(nowMs / 280 + st.col) * 2);
 
-      // Glowing pad base
       ctx.fillStyle = 'rgba(15, 29, 56, 0.78)';
       ctx.fillRect(st.x - 19, st.y - 17, 38, 34);
       ctx.strokeStyle = g.accent;
       ctx.lineWidth = 2;
       ctx.strokeRect(st.x - 19, st.y - 17, 38, 34);
 
-      // Gift sprite
+     
       ctx.drawImage(SPRITES.gifts[g.id], st.x - 16, st.y - 16 + bob, 32, 32);
     });
 
-    // 3. Draw Gingerbread Houses & Request Signboards
+    
     state.houses.forEach((h) => {
       const hx = h.col * TILE_SIZE;
       const hy = h.row * TILE_SIZE;
 
-      // Subtle warm glow on doorstep
+      
       ctx.fillStyle = h.delivered ? 'rgba(34, 197, 94, 0.22)' : 'rgba(250, 204, 21, 0.16)';
       ctx.fillRect(hx + 28, hy + TILE_SIZE * 2, 40, 24);
 
       ctx.drawImage(SPRITES.houses[h.variant], hx, hy);
 
-      // Chimney smoke puffs (drawn behind roof sign)
-      // Animated string lights on eaves
       const lightPhase = Math.floor(nowMs / 380 + h.id) % 3;
       const eaveColors = ['#ef4444', '#facc15', '#38bdf8'];
       for (let lx = 8; lx < 88; lx += 14) {
@@ -1972,7 +1961,7 @@
         ctx.fillRect(hx + lx, hy + 42, 4, 4);
       }
 
-      // Signboard above house showing requested gift or completion check
+     
       const signX = hx + 48;
       const signY = hy - 14;
       if (h.delivered) {
@@ -1997,7 +1986,7 @@
       }
     });
 
-    // 4. Chimney Smoke Puffs
+    
     state.smokePuffs.forEach((p) => {
       ctx.globalAlpha = Math.max(0, (p.life / p.maxLife) * 0.55);
       ctx.fillStyle = '#e2e8f0';
@@ -2005,7 +1994,7 @@
     });
     ctx.globalAlpha = 1;
 
-    // 5. Draw Rudolph & Santa (Depth-sorted by Y)
+
     const actors = [
       { kind: 'rudolph', y: state.rudolph.y },
       { kind: 'santa', y: state.santa.y },
@@ -2016,11 +2005,10 @@
         const frame = Math.floor(state.rudolph.walkTimer) % 2;
         const spr = SPRITES.rudolph[state.rudolph.dir][frame];
 
-        // Ground shadow
+    
         ctx.fillStyle = 'rgba(9, 18, 36, 0.35)';
         ctx.fillRect(Math.round(state.rudolph.x - 11), Math.round(state.rudolph.y + 11), 22, 6);
 
-        // Glowing red nose halo (stronger during Reindeer Dash!)
         const noseGlowR = state.dashActiveLeft > 0 ? 28 : 14;
         const grad = ctx.createRadialGradient(
           state.rudolph.x, state.rudolph.y - 4, 2,
@@ -2038,11 +2026,10 @@
         const frame = state.santa.moving ? Math.floor(state.santa.walkTimer) % 2 : 0;
         const spr = SPRITES.santa[state.santa.dir][frame];
 
-        // Ground shadow
+       
         ctx.fillStyle = 'rgba(9, 18, 36, 0.38)';
         ctx.fillRect(Math.round(state.santa.x - 12), Math.round(state.santa.y + 12), 24, 6);
 
-        // Dash aura ring
         if (state.dashActiveLeft > 0) {
           ctx.strokeStyle = 'rgba(125, 211, 252, 0.8)';
           ctx.lineWidth = 2;
@@ -2056,7 +2043,6 @@
 
         ctx.drawImage(spr, Math.round(state.santa.x - 18), Math.round(state.santa.y - 20));
 
-        // Miniature carried gift bobbing beside Santa
         if (state.carryingGift) {
           const g = GIFT_BY_ID[state.carryingGift];
           ctx.drawImage(
@@ -2070,7 +2056,6 @@
       }
     });
 
-    // 6. Warm Street Lamp Light Pools
     lamps.forEach((lamp) => {
       const grad = ctx.createRadialGradient(lamp.x, lamp.y, 4, lamp.x, lamp.y, 64);
       grad.addColorStop(0, 'rgba(250, 204, 21, 0.25)');
@@ -2081,7 +2066,7 @@
       ctx.fill();
     });
 
-    // 7. Particles & Floating Score Text
+   
     state.particles.forEach((p) => {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
@@ -2102,7 +2087,6 @@
 
     ctx.restore();
 
-    // 8. Foreground Falling Snow Overlay (Viewport space)
     ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
     state.snowflakes.forEach((f) => {
       ctx.fillRect(Math.round(f.x), Math.round(f.y), f.r, f.r);
@@ -2134,7 +2118,6 @@
       }
     }
 
-    // Toy Factory highlight
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(
       FACTORY_DEF.col * cell,
@@ -2143,13 +2126,13 @@
       FACTORY_DEF.hTiles * cell
     );
 
-    // Houses status markers
+   
     state.houses.forEach((h) => {
       ctx.fillStyle = h.delivered ? '#22c55e' : '#facc15';
       ctx.fillRect(h.col * cell + 2, h.row * cell + 2, cell * 2 - 4, cell * 2 - 4);
     });
 
-    // Santa dot
+    
     const sx = (state.santa.x / TILE_SIZE) * cell;
     const sy = (state.santa.y / TILE_SIZE) * cell;
     ctx.fillStyle = '#ef4444';
@@ -2170,20 +2153,19 @@
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Midnight sky gradient bands (pixel-art stepped sky)
+    
     const bands = ['#071022', '#0a162e', '#0e2040', '#132a52', '#1a3666'];
     bands.forEach((col, i) => {
       ctx.fillStyle = col;
       ctx.fillRect(0, i * 34, w, 34);
     });
 
-    // Crescent Moon
+    
     ctx.fillStyle = '#fef08a';
     ctx.fillRect(402, 24, 20, 20);
     ctx.fillStyle = '#0a162e';
     ctx.fillRect(408, 22, 16, 16);
 
-    // Twinkling pixel stars
     for (let i = 0; i < 36; i++) {
       const sx = (i * 53 + 17) % w;
       const sy = (i * 29 + 11) % 120;
@@ -2192,7 +2174,7 @@
       ctx.fillRect(sx, sy, twinkle ? 2 : 1, twinkle ? 2 : 1);
     }
 
-    // Distant snow-capped peaks
+    
     for (let pxX = -20; pxX < w + 40; pxX += 90) {
       for (let row = 0; row < 55; row++) {
         const span = row * 2;
@@ -2201,7 +2183,7 @@
       }
     }
 
-    // Background pine tree ridge
+  
     for (let tx = 8; tx < w; tx += 22) {
       const th = 22 + (tx % 15);
       ctx.fillStyle = '#14532d';
@@ -2210,28 +2192,25 @@
       ctx.fillRect(tx - 4, 165 - th, 8, 4);
     }
 
-    // Rolling snow village ground
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(0, 165, w, 105);
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(0, 174, w, 96);
-    // Village snow road
+    
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(0, 220, w, 26);
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(0, 223, w, 20);
 
-    // Toy Factory & Gingerbread Houses along the village lane
+    
     ctx.drawImage(SPRITES.factory, 26, 124);
     ctx.drawImage(SPRITES.houses[0], 190, 126);
     ctx.drawImage(SPRITES.houses[2], 318, 126);
 
-    // Street lamps & pine trees between buildings
     ctx.drawImage(SPRITES.tiles.lamp, 162, 168, 32, 32);
     ctx.drawImage(SPRITES.tiles.lamp, 294, 168, 32, 32);
     ctx.drawImage(SPRITES.tiles.tree, 424, 160, 40, 40);
 
-    // Animated Santa & Rudolph trotting across the village road!
     const cycle = (nowMs / 18) % (w + 120);
     const rx = cycle - 50;
     const sx = rx - 30;
@@ -2239,7 +2218,6 @@
     ctx.drawImage(SPRITES.rudolph.right[frame], Math.round(rx), 210);
     ctx.drawImage(SPRITES.santa.right[frame], Math.round(sx), 208);
 
-    // Foreground pixel snowfall
     ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
     for (let i = 0; i < state.snowflakes.length; i++) {
       const f = state.snowflakes[i];
@@ -2247,9 +2225,6 @@
     }
   }
 
-  /* ------------------------------------------------------------------------
-     11. MAIN ANIMATION LOOP & INPUT WIRING
-     ------------------------------------------------------------------------ */
 
   let lastTs = 0;
   function tick(ts) {
@@ -2320,7 +2295,6 @@
       state.keys.clear();
     });
 
-    // Touch D-Pad & Action Buttons
     const dirMap = {
       up: 'TouchUp',
       down: 'TouchDown',
@@ -2357,7 +2331,7 @@
       });
     };
 
-    // Start Screen
+    
     click('btn-play', () => {
       AudioEngine.startMusic();
       showScreen('briefing');
@@ -2368,14 +2342,13 @@
       showScreen('settings');
     });
 
-    // Briefing Screen
     click('btn-briefing-back', () => showScreen('start'));
     click('btn-begin-rush', () => resetAndStartGame());
 
-    // How To Play Screen
+  
     click('btn-howto-back', () => showScreen('start'));
 
-    // Settings Screen
+
     click('toggle-music', () => {
       AudioEngine.musicEnabled = !AudioEngine.musicEnabled;
       saveAudioPrefs();
@@ -2402,15 +2375,12 @@
       }
     });
 
-    // Gameplay HUD Buttons
     click('btn-minimap-toggle', () => toggleMinimap());
     click('btn-help', () => openHelpModal());
     click('btn-pause', () => togglePause(true));
 
-    // Help Modal
     click('btn-help-close', () => closeHelpModal());
 
-    // Pause Modal
     click('btn-resume', () => togglePause(false));
     click('btn-restart', () => resetAndStartGame());
     click('btn-pause-settings', () => {
@@ -2424,7 +2394,7 @@
       showScreen('start');
     });
 
-    // End Screen
+    
     click('btn-play-again', () => resetAndStartGame());
     click('btn-end-menu', () => {
       state.mode = 'MENU';
@@ -2432,9 +2402,7 @@
     });
   }
 
-  /* ------------------------------------------------------------------------
-     12. INITIALIZATION
-     ------------------------------------------------------------------------ */
+  
 
   function init() {
     if (window.__SLEIGH_WHAT_INITIALIZED__) return;
